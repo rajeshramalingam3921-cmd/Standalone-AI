@@ -298,6 +298,7 @@ describe('context helpers', () => {
       description: 'billing',
       techStack: ['React'],
       workspacePath: '',
+      gitBranches: false,
       commands: {},
       createdAt: '',
       updatedAt: '',

@@ -9,6 +9,7 @@ import {
   type Project,
   type Task,
   type TaskAgentState,
+  type TaskGitState,
   type TaskStatus,
 } from '@thiran/shared';
 import { AiAbortedError, AiProviderError, type AiProvider } from '../ai/types.js';
@@ -35,6 +36,7 @@ export const emptyAgentState = (): TaskAgentState => ({
   error: null,
   activity: [],
   usage: { inputTokens: 0, outputTokens: 0 },
+  git: null,
 });
 
 const STOP_REASON_TA: Record<string, string> = {
@@ -147,6 +149,14 @@ export class AgentEngine {
       this.log(a, 'info', 'மாற்றங்கள் எழுதப்பட்டன; சோதனைகள் தொடங்குகின்றன');
     });
     this.spawn(task, () => this.verifyJob(project, task.id, cs));
+  }
+
+  /** Record the task's git branch state (after Thiran committed, switched or merged). */
+  async setGit(projectId: string, taskId: string, git: TaskGitState, note: string): Promise<Task> {
+    return this.update({ projectId, id: taskId }, (a) => {
+      a.git = git;
+      this.log(a, 'info', note);
+    });
   }
 
   async onChangeRejected(project: Project, cs: ChangeSet): Promise<void> {

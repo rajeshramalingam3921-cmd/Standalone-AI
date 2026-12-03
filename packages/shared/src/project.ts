@@ -36,6 +36,11 @@ export const ProjectCreateSchema = z.object({
    */
   workspacePath: singleLine(500).default(''),
   commands: ProjectCommandsSchema.default({}),
+  /**
+   * Put each AI task's applied changes on its own git branch (thiran/task-…) as commits.
+   * Needs the project folder to be the root of a git repository.
+   */
+  gitBranches: z.boolean().default(false),
 });
 export type ProjectCreateInput = z.input<typeof ProjectCreateSchema>;
 
@@ -47,6 +52,7 @@ export const ProjectUpdateSchema = z
     techStack: ProjectCreateSchema.shape.techStack.unwrap(),
     workspacePath: singleLine(500),
     commands: ProjectCommandsSchema,
+    gitBranches: z.boolean(),
   })
   .partial()
   .strict();

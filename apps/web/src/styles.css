@@ -254,6 +254,18 @@ h3 {
 .form small {
   font-weight: 400;
 }
+.form label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.form label.checkbox input {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  flex: none;
+}
 input,
 textarea {
   /* 16px prevents iOS Safari from zooming into focused fields */

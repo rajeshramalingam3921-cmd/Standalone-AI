@@ -21,6 +21,11 @@ export const AUDIT_ACTIONS = [
   'change.conflict',
   'command.started',
   'command.finished',
+  'git.branch_created',
+  'git.committed',
+  'git.switched',
+  'git.merged',
+  'git.failed',
   'data.imported',
   'backup.created',
 ] as const;
@@ -61,6 +66,11 @@ export const AUDIT_ACTION_LABEL_TA: Readonly<Record<AuditAction, string>> = {
   'change.conflict': 'மாற்றம் மறுக்கப்பட்டது (files மாறியிருந்தன)',
   'command.started': 'Command தொடங்கியது',
   'command.finished': 'Command முடிந்தது',
+  'git.branch_created': 'Task-க்கு git branch உருவாக்கப்பட்டது',
+  'git.committed': 'Git commit செய்யப்பட்டது',
+  'git.switched': 'Git branch மாற்றப்பட்டது',
+  'git.merged': 'Task branch merge செய்யப்பட்டது',
+  'git.failed': 'Git செயல் தோல்வி',
   'data.imported': 'தரவு import செய்யப்பட்டது',
   'backup.created': 'Backup எடுக்கப்பட்டது',
 };

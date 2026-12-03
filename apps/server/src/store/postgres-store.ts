@@ -47,6 +47,7 @@ const toProject = (r: ProjectRow): Project => ({
   techStack: r.techStack,
   workspacePath: r.workspacePath,
   commands: r.commands,
+  gitBranches: r.gitBranches,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 });
@@ -58,7 +59,8 @@ const toTask = (r: TaskRow): Task => ({
   description: r.description,
   status: r.status as TaskStatus,
   history: r.history,
-  agent: r.agent ?? null,
+  // Agent state written before the git field existed has no `git`.
+  agent: r.agent ? { ...r.agent, git: r.agent.git ?? null } : null,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 });

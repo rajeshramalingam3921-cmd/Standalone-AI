@@ -36,6 +36,35 @@ export const AgentCheckResultSchema = z.object({
 });
 export type AgentCheckResult = z.output<typeof AgentCheckResultSchema>;
 
+/** The task's git branch (only when the project uses a branch per task). */
+export const TaskGitStateSchema = z.object({
+  /** e.g. thiran/task-1a2b3c4d */
+  branch: z.string().min(1).max(200),
+  /** Branch that was checked out when the task branch was created. */
+  baseBranch: z.string().min(1).max(200),
+  baseCommit: z.string().regex(/^[0-9a-f]{40,64}$/),
+  /** Commits Thiran made on the branch, oldest first. */
+  commits: z
+    .array(
+      z.object({
+        sha: z.string().regex(/^[0-9a-f]{40,64}$/),
+        message: z.string().max(400),
+        changeSetId: z.string(),
+        kind: z.enum(['apply', 'revert']),
+      }),
+    )
+    .max(100),
+  /** Set when the owner merged the branch into its base. */
+  merged: z
+    .object({
+      into: z.string(),
+      commit: z.string().regex(/^[0-9a-f]{40,64}$/),
+      at: z.iso.datetime(),
+    })
+    .nullable(),
+});
+export type TaskGitState = z.output<typeof TaskGitStateSchema>;
+
 export const TaskAgentStateSchema = z.object({
   /** Execution attempts used (each approve → execute counts one). */
   attempts: z.number().int().min(0),
@@ -54,6 +83,7 @@ export const TaskAgentStateSchema = z.object({
   error: z.string().max(2000).nullable(),
   activity: z.array(AgentActivitySchema).max(300),
   usage: z.object({ inputTokens: z.number(), outputTokens: z.number() }),
+  git: TaskGitStateSchema.nullable().default(null),
 });
 export type TaskAgentState = z.output<typeof TaskAgentStateSchema>;
 

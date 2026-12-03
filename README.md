@@ -92,7 +92,11 @@ chat cannot see your files or run anything, and says so.
 4. After applying, the project's configured checks run. The task is **completed only if all
    checks pass**; otherwise it needs attention and you can re-plan (failed output is given to
    the next plan). With no checks configured the task is never marked completed.
-5. Limits: 3 execution attempts and 10 plans per task, 30 model turns, a token budget and a
+5. Optional: **Settings → Git → branch per task**. Each task's applied changes are committed on
+   `thiran/task-…`; checks run there; a completed task can be merged into its base branch from
+   the task page. Uncommitted work in the folder blocks writes; nothing is ever pushed
+   (ADR 0007).
+6. Limits: 3 execution attempts and 10 plans per task, 30 model turns, a token budget and a
    20-minute timeout per run. No automatic retries.
 
 ### Production (one server for UI + API)
@@ -125,22 +129,23 @@ never migrates or overwrites data on its own.
 
 ## API
 
-| Method | Path                                                  | Purpose                                                    |
-| ------ | ----------------------------------------------------- | ---------------------------------------------------------- |
-| GET    | `/api/health`                                         | Server status                                              |
-| GET    | `/api/audit?projectId=&before=&limit=`                | Audit log, newest first                                    |
-| GET    | `/api/system/status`                                  | Store, AI, roots, last backup                              |
-| GET    | `/api/projects`                                       | Projects with task counts                                  |
-| POST   | `/api/projects`                                       | Create project                                             |
-| GET    | `/api/projects/:projectId`                            | Project details                                            |
-| GET    | `/api/projects/:projectId/tasks`                      | Tasks of one project                                       |
-| POST   | `/api/projects/:projectId/tasks`                      | Create task (`draft`)                                      |
-| GET    | `/api/ai/status`                                      | Provider, configured?, allowed models                      |
-| GET    | `/api/projects/:projectId/conversations`              | Conversations of a project                                 |
-| POST   | `/api/projects/:projectId/conversations`              | New conversation `{ model? }`                              |
-| GET    | `/api/projects/:projectId/conversations/:id/messages` | Messages, oldest first                                     |
-| POST   | `/api/projects/:projectId/conversations/:id/messages` | `{ content, model? }` → SSE stream                         |
-| POST   | `/api/projects/:projectId/tasks/:taskId/actions`      | `{ "action": "approve" \| "request_changes" \| "cancel" }` |
+| Method | Path                                                  | Purpose                                                         |
+| ------ | ----------------------------------------------------- | --------------------------------------------------------------- |
+| GET    | `/api/health`                                         | Server status                                                   |
+| GET    | `/api/audit?projectId=&before=&limit=`                | Audit log, newest first                                         |
+| GET    | `/api/system/status`                                  | Store, AI, roots, last backup                                   |
+| GET    | `/api/projects`                                       | Projects with task counts                                       |
+| POST   | `/api/projects`                                       | Create project                                                  |
+| GET    | `/api/projects/:projectId`                            | Project details                                                 |
+| GET    | `/api/projects/:projectId/tasks`                      | Tasks of one project                                            |
+| POST   | `/api/projects/:projectId/tasks`                      | Create task (`draft`)                                           |
+| GET    | `/api/ai/status`                                      | Provider, configured?, allowed models                           |
+| GET    | `/api/projects/:projectId/conversations`              | Conversations of a project                                      |
+| POST   | `/api/projects/:projectId/conversations`              | New conversation `{ model? }`                                   |
+| GET    | `/api/projects/:projectId/conversations/:id/messages` | Messages, oldest first                                          |
+| POST   | `/api/projects/:projectId/conversations/:id/messages` | `{ content, model? }` → SSE stream                              |
+| POST   | `/api/projects/:projectId/tasks/:taskId/actions`      | `{ "action": "approve" \| "request_changes" \| "cancel" }`      |
+| POST   | `/api/projects/:projectId/tasks/:taskId/git`          | `{ "action": "merge" \| "switch_to_base" \| "switch_to_task" }` |
 
 ## Quality gate
 

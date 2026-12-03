@@ -5,6 +5,9 @@ import {
   USER_TASK_ACTION_LABEL_TA,
   availableUserActions,
   type Task,
+  type TaskGitAction,
+  type TaskGitState,
+  type TaskStatus,
   type UserTaskAction,
 } from '@thiran/shared';
 import { api } from '../api';
@@ -196,6 +199,17 @@ export function TaskDetail({ projectId, taskId }: { projectId: string; taskId: s
         </section>
       )}
 
+      {a?.git && (
+        <GitCard
+          projectId={projectId}
+          taskId={taskId}
+          git={a.git}
+          status={t.status}
+          disabled={active}
+          onChanged={reload}
+        />
+      )}
+
       {a?.report && (
         <section className="card" aria-label="அறிக்கை">
           <ReportView text={a.report} />
@@ -218,5 +232,125 @@ export function TaskDetail({ projectId, taskId }: { projectId: string; taskId: s
         </details>
       )}
     </>
+  );
+}
+
+const SHORT = (sha: string) => sha.slice(0, 10);
+
+/** The task's git branch: commits, which branch is checked out, switch and merge. */
+export function GitCard({
+  projectId,
+  taskId,
+  git,
+  status,
+  disabled,
+  onChanged,
+}: {
+  projectId: string;
+  taskId: string;
+  git: TaskGitState;
+  status: TaskStatus;
+  disabled: boolean;
+  onChanged: () => Promise<unknown> | void;
+}) {
+  const [ws, reloadWs] = useResource(`ws:${projectId}`, () => api.workspace(projectId));
+  const [busy, setBusy] = useState(false);
+  const [confirmMerge, setConfirmMerge] = useState(false);
+  const [error, setError] = useState<{ message: string; paths?: string[] }>();
+  const current =
+    ws.state === 'ready' && ws.data.git?.state === 'ok' ? ws.data.git.branch : undefined;
+
+  async function run(action: TaskGitAction) {
+    if (action === 'merge' && !confirmMerge) return setConfirmMerge(true);
+    setConfirmMerge(false);
+    setBusy(true);
+    setError(undefined);
+    const r = await api.taskGit(projectId, taskId, action);
+    setBusy(false);
+    if (!r.ok) setError({ message: r.message, ...(r.paths && { paths: r.paths }) });
+    await Promise.all([reloadWs(), onChanged()]);
+  }
+
+  const canMerge = status === 'completed' && !git.merged;
+  return (
+    <section className="card" aria-label="Git branch">
+      <h3>Git branch</h3>
+      <p>
+        <code className="mono chip">{git.branch}</code> ←{' '}
+        <code className="mono chip">{git.baseBranch}</code>
+      </p>
+      {current !== undefined && (
+        <p className="muted">
+          இப்போது checkout: <code className="mono">{current ?? '(detached)'}</code>
+          {current !== git.branch &&
+            !git.merged &&
+            ' · அடுத்த AI ஓட்டம் இந்த branch-இன் files-ஐப் படிக்கும்'}
+        </p>
+      )}
+      {git.commits.length > 0 && (
+        <ul>
+          {git.commits.map((c) => (
+            <li key={c.sha}>
+              <code className="mono">{SHORT(c.sha)}</code> {c.kind === 'revert' ? '↩ ' : ''}
+              {c.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      {git.merged && (
+        <p className="badge tone-done">
+          {git.merged.into}-இல் merge செய்யப்பட்டது ({SHORT(git.merged.commit)})
+        </p>
+      )}
+      {error && (
+        <div className="error-box" role="alert">
+          {error.message}
+          {error.paths && (
+            <ul>
+              {error.paths.map((p) => (
+                <li key={p}>
+                  <code className="mono">{p}</code>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="actions">
+        {current !== undefined && current !== git.branch && !git.merged && (
+          <button
+            type="button"
+            className="button button-small button-ghost"
+            disabled={busy || disabled}
+            onClick={() => void run('switch_to_task')}
+          >
+            Task branch-க்கு மாறு
+          </button>
+        )}
+        {current !== undefined && current !== git.baseBranch && (
+          <button
+            type="button"
+            className="button button-small button-ghost"
+            disabled={busy || disabled}
+            onClick={() => void run('switch_to_base')}
+          >
+            {git.baseBranch}-க்குத் திரும்பு
+          </button>
+        )}
+        {canMerge && (
+          <button
+            type="button"
+            className="button button-small"
+            disabled={busy || disabled}
+            onClick={() => void run('merge')}
+          >
+            {confirmMerge ? 'உறுதியாக merge செய்?' : `${git.baseBranch}-இல் merge செய்`}
+          </button>
+        )}
+      </div>
+      {!canMerge && !git.merged && (
+        <small className="muted">எல்லாச் சோதனைகளும் வெற்றி பெற்ற பிறகே merge செய்யலாம்.</small>
+      )}
+    </section>
   );
 }

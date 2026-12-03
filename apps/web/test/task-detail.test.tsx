@@ -29,6 +29,7 @@ const agent = (over: Partial<TaskAgentState> = {}): TaskAgentState => ({
   error: null,
   activity: [{ at: '2026-11-25T00:00:00.000Z', kind: 'tool', text: '📄 read_file src/billing.js' }],
   usage: { inputTokens: 0, outputTokens: 0 },
+  git: null,
   ...over,
 });
 const task = (over: Partial<Task> = {}): Task => ({
@@ -131,5 +132,53 @@ describe('ReportView', () => {
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('small')?.textContent).toBe('Tokens: 5');
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it('shows the task git branch and merges a completed task after a second tap', async () => {
+    const SHA = 'a'.repeat(40);
+    const git = {
+      branch: 'thiran/task-22222222',
+      baseBranch: 'main',
+      baseCommit: 'b'.repeat(40),
+      commits: [{ sha: SHA, message: 'AI: Billing GST', changeSetId: CS, kind: 'apply' as const }],
+      merged: null,
+    };
+    const posts: { url: string; body: unknown }[] = [];
+    let mergeStatus = 409;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (u: string, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push({ url: u, body: JSON.parse(String(init.body)) });
+          return mergeStatus === 409
+            ? json({ error: 'git_dirty', message: 'x', paths: ['notes.txt'] }, 409)
+            : json({ task: task(), git: { state: 'ok', branch: 'main', clean: true } });
+        }
+        if (u.endsWith('/workspace')) {
+          return json({
+            state: 'ok',
+            commands: {},
+            git: { state: 'ok', branch: git.branch, clean: true },
+          });
+        }
+        return json([task({ status: 'completed', agent: agent({ phase: 'done', git }) })]);
+      }),
+    );
+    render(<TaskDetail projectId={P} taskId={T} />);
+    expect(await screen.findByText('aaaaaaaaaa')).toBeTruthy();
+    expect(screen.getAllByText('thiran/task-22222222').length).toBeGreaterThan(0);
+    await userEvent.click(await screen.findByText('main-இல் merge செய்'));
+    expect(posts).toEqual([]); // first tap only asks for confirmation
+    await userEvent.click(screen.getByText('உறுதியாக merge செய்?'));
+    await waitFor(() =>
+      expect(posts).toEqual([
+        { url: `/api/projects/${P}/tasks/${T}/git`, body: { action: 'merge' } },
+      ]),
+    );
+    expect(await screen.findByText(/Commit செய்யப்படாத மாற்றங்கள் உள்ளன/)).toBeTruthy();
+    expect(screen.getByText('notes.txt')).toBeTruthy();
+    mergeStatus = 200;
+    await userEvent.click(screen.getByText('main-க்குத் திரும்பு'));
+    await waitFor(() => expect(posts.at(-1)!.body).toEqual({ action: 'switch_to_base' }));
   });
 });

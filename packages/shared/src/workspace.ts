@@ -6,7 +6,23 @@ import type { ProjectCommands } from './project.js';
 export interface WorkspaceInfo {
   state: 'ok' | 'not_configured' | 'not_allowed' | 'missing';
   commands: ProjectCommands;
+  /** Git status of the folder; null unless state is ok. */
+  git: GitInfo | null;
 }
+
+/**
+ * none: not a git repository; not_root: inside a repository but not its top folder
+ * (branch per task needs the top folder); unavailable: git is not installed.
+ */
+export type GitInfo =
+  | { state: 'none' | 'not_root' | 'unavailable' }
+  | { state: 'ok'; branch: string | null; clean: boolean };
+
+/** POST /api/projects/:projectId/tasks/:taskId/git */
+export const TaskGitActionSchema = z
+  .object({ action: z.enum(['switch_to_base', 'switch_to_task', 'merge']) })
+  .strict();
+export type TaskGitAction = z.output<typeof TaskGitActionSchema>['action'];
 
 export interface FileEntry {
   name: string;

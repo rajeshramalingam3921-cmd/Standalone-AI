@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import {
   COMMAND_NAMES,
   ChangeSetCreateSchema,
+  TaskGitActionSchema,
   type ApiError,
   type FileContent,
   type FileEntry,
@@ -19,6 +20,14 @@ import {
   toView,
 } from '../agent/changes.js';
 import type { AgentEngine } from '../agent/engine.js';
+import { GitError, gitInfo } from '../agent/git.js';
+import {
+  applyWithGit,
+  mergeTaskBranch,
+  revertWithGit,
+  switchBranch,
+  type GitWriteResult,
+} from '../agent/task-branch.js';
 import type { ProjectLocks } from '../agent/locks.js';
 import { runCommand } from '../agent/runner.js';
 import {
@@ -88,6 +97,13 @@ export function registerWorkspaceRoutes(
         paths: e.paths,
       });
     }
+    if (e instanceof GitError) {
+      return send(reply, 409, {
+        error: e.code,
+        message: e.message,
+        ...(e.paths.length > 0 && { paths: e.paths }),
+      });
+    }
     if (e instanceof NoChangesError) {
       return send(reply, 400, { error: 'no_changes', message: 'Nothing would change.' });
     }
@@ -100,8 +116,9 @@ export function registerWorkspaceRoutes(
     const project = await getProject(req.params.projectId);
     if (!project) return send(reply, 404, { error: 'not_found', message: 'Project not found.' });
     const st = await resolveWorkspace(project.workspacePath, config.WORKSPACE_ROOTS);
+    const git = st.state === 'ok' ? await gitInfo(st.root) : null;
     // The resolved absolute path is not returned; the owner already knows the folder.
-    return { state: st.state, commands: project.commands } satisfies WorkspaceInfo;
+    return { state: st.state, commands: project.commands, git } satisfies WorkspaceInfo;
   });
 
   app.get<P & { Querystring: { dir?: string } }>(
@@ -251,15 +268,36 @@ export function registerWorkspaceRoutes(
           message: 'Another operation is running for this project.',
         });
       }
+      const task =
+        cs.source === 'agent' && cs.taskId ? await store.getTask(project.id, cs.taskId) : undefined;
+      // With branch per task on, every write is committed (agent changes on the task branch).
+      const useGit = project.gitBranches;
       let done: boolean;
+      let gitResult: GitWriteResult | null = null;
       try {
-        await (action === 'apply' ? applyChangeSet(ws, cs) : revertChangeSet(ws, cs));
+        if (useGit) {
+          gitResult = await (action === 'apply'
+            ? applyWithGit(ws, cs, task)
+            : revertWithGit(ws, cs, task));
+        } else {
+          await (action === 'apply' ? applyChangeSet(ws, cs) : revertChangeSet(ws, cs));
+        }
         done = await store.setChangeSetStatus(project.id, cs.id, from, to, now().toISOString());
         req.log.info(
           { projectId: project.id, changeId: cs.id, files: cs.files.length },
           `Change ${action}`,
         );
       } catch (e) {
+        if (e instanceof GitError) {
+          await app.audit.record({
+            actor: 'owner',
+            action: 'git.failed',
+            projectId: project.id,
+            targetType: 'change',
+            targetId: cs.id,
+            detail: { attempted: action, code: e.code, paths: e.paths },
+          });
+        }
         if (e instanceof ChangeConflictError) {
           await app.audit.record({
             actor: 'owner',
@@ -284,11 +322,143 @@ export function registerWorkspaceRoutes(
           detail: { source: cs.source, paths: cs.files.map((f) => f.path) },
         });
       }
+      if (gitResult) await recordGitWrite(project.id, cs.id, task, gitResult);
       // An applied agent change triggers the owner-defined checks (outside the lock above).
       if (done && action === 'apply') await agent.onChangeApplied(project, cs);
       return toView((await store.getChangeSet(project.id, cs.id))!);
     });
   }
+
+  async function recordGitWrite(
+    projectId: string,
+    changeId: string,
+    task: { id: string } | undefined,
+    r: GitWriteResult,
+  ) {
+    if (r.createdBranch) {
+      await app.audit.record({
+        actor: 'owner',
+        action: 'git.branch_created',
+        projectId,
+        targetType: 'task',
+        targetId: task?.id ?? null,
+        detail: { branch: r.createdBranch, from: r.switchedFrom },
+      });
+    }
+    await app.audit.record({
+      actor: 'owner',
+      action: 'git.committed',
+      projectId,
+      targetType: 'change',
+      targetId: changeId,
+      detail: { branch: r.branch, commit: r.commit },
+    });
+    if (task && r.git) {
+      await agent.setGit(
+        projectId,
+        task.id,
+        r.git,
+        `Git: \`${r.branch}\` branch-இல் commit ${r.commit.slice(0, 10)}`,
+      );
+    }
+  }
+
+  // ---- Task branch: switch / merge (owner only) ----
+
+  app.post<{ Params: { projectId: string; taskId: string } }>(
+    '/api/projects/:projectId/tasks/:taskId/git',
+    async (req, reply) => {
+      const { projectId, taskId } = req.params;
+      const project = await getProject(projectId);
+      const task =
+        project && Uuid.safeParse(taskId).success
+          ? await store.getTask(project.id, taskId)
+          : undefined;
+      if (!project || !task)
+        return send(reply, 404, { error: 'not_found', message: 'Task not found.' });
+      const parsed = TaskGitActionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return send(reply, 400, { error: 'validation_error', message: 'Unknown git action.' });
+      }
+      const g = task.agent?.git;
+      if (!g) {
+        return send(reply, 409, {
+          error: 'no_task_branch',
+          message: 'This task has no git branch.',
+        });
+      }
+      const action = parsed.data.action;
+      if (action === 'merge') {
+        // Only verified work is merged: every configured check passed.
+        if (task.status !== 'completed') {
+          return send(reply, 409, {
+            error: 'not_verified',
+            message: 'Only a completed (all checks passed) task can be merged.',
+          });
+        }
+        if (g.merged) {
+          return send(reply, 409, { error: 'already_merged', message: 'Already merged.' });
+        }
+      }
+      const ws = await workspaceOf(project, reply);
+      if (!ws) return reply;
+      if (!locks.tryAcquire(project.id)) {
+        return send(reply, 409, {
+          error: 'busy',
+          message: 'Another operation is running for this project.',
+        });
+      }
+      try {
+        if (action === 'merge') {
+          const { commit } = await mergeTaskBranch(ws.root, g, task.title);
+          const merged = { into: g.baseBranch, commit, at: now().toISOString() };
+          await agent.setGit(
+            project.id,
+            task.id,
+            { ...g, merged },
+            `Git: \`${g.branch}\` → \`${g.baseBranch}\` merge (${commit.slice(0, 10)})`,
+          );
+          await app.audit.record({
+            actor: 'owner',
+            action: 'git.merged',
+            projectId: project.id,
+            targetType: 'task',
+            targetId: task.id,
+            detail: { branch: g.branch, into: g.baseBranch, commit },
+          });
+        } else {
+          const to = action === 'switch_to_task' ? g.branch : g.baseBranch;
+          const { from } = await switchBranch(ws.root, to);
+          await app.audit.record({
+            actor: 'owner',
+            action: 'git.switched',
+            projectId: project.id,
+            targetType: 'task',
+            targetId: task.id,
+            detail: { from, to },
+          });
+        }
+      } catch (e) {
+        if (e instanceof GitError) {
+          await app.audit.record({
+            actor: 'owner',
+            action: 'git.failed',
+            projectId: project.id,
+            targetType: 'task',
+            targetId: task.id,
+            detail: { attempted: action, code: e.code, paths: e.paths },
+          });
+        }
+        return handle(reply, e);
+      } finally {
+        locks.release(project.id);
+      }
+      return {
+        task: (await store.getTask(project.id, task.id))!,
+        git: await gitInfo(ws.root),
+      };
+    },
+  );
 
   // ---- Owner-defined commands (build / test / lint) ----
 

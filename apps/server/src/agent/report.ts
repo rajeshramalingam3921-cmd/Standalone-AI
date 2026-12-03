@@ -37,6 +37,24 @@ export function buildReport(
     }
     lines.push('');
   }
+  if (agent.git) {
+    const g = agent.git;
+    lines.push('## Git');
+    lines.push(`- Branch: \`${g.branch}\` (\`${g.baseBranch}\`-இலிருந்து)`);
+    for (const c of g.commits.slice(-5)) {
+      lines.push(
+        `- Commit \`${c.sha.slice(0, 10)}\`${c.kind === 'revert' ? ' (திரும்பப் பெறல்)' : ''}`,
+      );
+    }
+    lines.push(
+      g.merged
+        ? `- \`${g.merged.into}\`-இல் merge செய்யப்பட்டது (\`${g.merged.commit.slice(0, 10)}\`)`
+        : outcome === 'completed'
+          ? `- இன்னும் merge செய்யப்படவில்லை. Task பக்கத்தில் \`${g.baseBranch}\`-இல் merge செய்யலாம்.`
+          : '- Merge செய்யப்படவில்லை (சோதனைகள் வெற்றி பெற்றால் மட்டுமே merge அனுமதி).',
+    );
+    lines.push('');
+  }
   lines.push('## சோதனைகள்');
   if (agent.checks.length === 0) lines.push('- எந்தச் சோதனையும் ஓடவில்லை.');
   for (const c of agent.checks) {
