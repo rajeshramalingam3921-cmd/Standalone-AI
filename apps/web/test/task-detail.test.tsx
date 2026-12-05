@@ -30,6 +30,7 @@ const agent = (over: Partial<TaskAgentState> = {}): TaskAgentState => ({
   activity: [{ at: '2026-11-25T00:00:00.000Z', kind: 'tool', text: '📄 read_file src/billing.js' }],
   usage: { inputTokens: 0, outputTokens: 0 },
   git: null,
+  review: null,
   ...over,
 });
 const task = (over: Partial<Task> = {}): Task => ({
@@ -180,5 +181,40 @@ describe('ReportView', () => {
     mergeStatus = 200;
     await userEvent.click(screen.getByText('main-க்குத் திரும்பு'));
     await waitFor(() => expect(posts.at(-1)!.body).toEqual({ action: 'switch_to_base' }));
+  });
+
+  it('shows the second AI review next to the proposed diff, labelled as advice', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json([
+          task({
+            status: 'running',
+            agent: agent({
+              phase: 'awaiting_diff',
+              changeSetId: CS,
+              attempts: 1,
+              review: {
+                changeSetId: CS,
+                status: 'done',
+                model: 'claude-sonnet-5-5',
+                verdict: 'do_not_apply',
+                summary: 'GST தவறாகக் கணக்கிடப்படுகிறது',
+                findings: [
+                  { severity: 'high', path: 'src/billing.js', line: 4, message: '18% அல்ல 5%' },
+                ],
+                reason: null,
+              },
+            }),
+          }),
+        ]),
+      ),
+    );
+    render(<TaskDetail projectId={P} taskId={T} />);
+    expect(await screen.findByText(/இப்படியே பயன்படுத்த வேண்டாம்/)).toBeTruthy();
+    expect(screen.getByText('GST தவறாகக் கணக்கிடப்படுகிறது')).toBeTruthy();
+    expect(screen.getByText('src/billing.js:4')).toBeTruthy();
+    expect(screen.getByText('கடுமையானது')).toBeTruthy();
+    expect(screen.getByText(/ஆலோசனை மட்டுமே/)).toBeTruthy();
   });
 });

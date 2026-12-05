@@ -296,6 +296,7 @@ describe.each(impls)('Store contract: %s', (_name, make) => {
       activity: [{ at: '2026-01-01T00:00:00.000Z', kind: 'tool' as const, text: 'read_file a.ts' }],
       usage: { inputTokens: 10, outputTokens: 5 },
       git: null,
+      review: null,
     };
     const saved = await s.setTaskAgent(p.id, t1.id, state);
     expect(saved.agent).toEqual(state);

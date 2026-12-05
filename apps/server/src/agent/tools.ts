@@ -1,4 +1,11 @@
-import { AgentPlanSchema, type AgentPlan, type CommandName } from '@thiran/shared';
+import {
+  AgentPlanSchema,
+  REVIEW_VERDICTS,
+  type AgentPlan,
+  type CommandName,
+  type ReviewFinding,
+  type ReviewVerdict,
+} from '@thiran/shared';
 import { z } from 'zod';
 import type { AgentToolResult, AgentToolSpec } from '../ai/types.js';
 import { MAX_WRITE_BYTES, WorkspaceError, checkWritablePath, type Workspace } from './workspace.js';
@@ -80,6 +87,63 @@ const PLAN_TOOL: AgentToolSpec = {
   },
 };
 
+const REVIEW_TOOL: AgentToolSpec = {
+  name: 'submit_review',
+  description:
+    'Submit your review of the proposed change for the owner. Call exactly once, after examining the diff and any files you need. This changes nothing.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      verdict: {
+        type: 'string',
+        enum: ['ok', 'concerns', 'do_not_apply'],
+        description:
+          'ok: no significant problem found. concerns: the owner should look at the findings first. do_not_apply: the change is wrong, unsafe or does not do the task.',
+      },
+      summary_ta: str('Overall assessment for the owner, in simple Tamil (max ~6 lines).'),
+      findings: {
+        type: 'array',
+        description: 'Concrete problems, most severe first. Empty if none.',
+        items: {
+          type: 'object',
+          properties: {
+            severity: { type: 'string', enum: ['high', 'medium', 'low'] },
+            path: str('File path the finding is about.'),
+            line: {
+              type: ['integer', 'null'],
+              description: 'Line number in the NEW file content, or null.',
+            },
+            message_ta: str('What is wrong and why it matters, in simple Tamil.'),
+          },
+          required: ['severity', 'path', 'line', 'message_ta'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['verdict', 'summary_ta', 'findings'],
+    additionalProperties: false,
+  },
+};
+
+const ReviewInput = z
+  .object({
+    verdict: z.enum(REVIEW_VERDICTS),
+    summary_ta: z.string().min(1).max(4000),
+    findings: z
+      .array(
+        z
+          .object({
+            severity: z.enum(['high', 'medium', 'low']),
+            path: z.string().max(400),
+            line: z.number().int().min(1).nullable(),
+            message_ta: z.string().min(1).max(2000),
+          })
+          .strict(),
+      )
+      .max(30),
+  })
+  .strict();
+
 const WRITE_TOOLS: AgentToolSpec[] = [
   {
     name: 'write_file',
@@ -123,6 +187,8 @@ export interface ToolSession {
   /** Proposed full-file contents (execute mode). */
   staged: Map<string, string>;
   summary?: string;
+  /** Review submitted (review mode). */
+  review?: { verdict: ReviewVerdict; summary: string; findings: ReviewFinding[] };
 }
 
 function errorText(e: unknown): string {
@@ -143,17 +209,21 @@ function errorText(e: unknown): string {
 
 /**
  * Tools for one agent run. `plan` mode is read-only + submit_plan; `execute` mode is
- * read-only + write_file (staging only) + finish. `onTool` receives a one-line log entry.
+ * read-only + write_file (staging only) + finish; `review` mode is read-only (reading a
+ * proposed file shows the proposal) + submit_review. `onTool` receives a one-line log entry.
  */
 export function createToolSession(
   ws: Workspace,
-  mode: 'plan' | 'execute',
+  mode: 'plan' | 'execute' | 'review',
   configuredChecks: CommandName[],
   onTool: (line: string) => void,
+  /** Review mode: the proposed contents under review. */
+  proposed?: Map<string, string>,
 ): ToolSession {
+  const extra = { plan: [PLAN_TOOL], execute: WRITE_TOOLS, review: [REVIEW_TOOL] }[mode];
   const session: ToolSession = {
-    specs: [...READ_TOOLS, ...(mode === 'plan' ? [PLAN_TOOL] : WRITE_TOOLS)],
-    staged: new Map(),
+    specs: [...READ_TOOLS, ...extra],
+    staged: new Map(mode === 'review' ? proposed : undefined),
     execute: async (name, input) => {
       try {
         switch (name) {
@@ -228,6 +298,22 @@ export function createToolSession(
             };
             onTool('📝 submit_plan');
             return { content: 'Plan submitted for owner approval.', stop: true };
+          }
+          case 'submit_review': {
+            if (mode !== 'review') break;
+            const r = ReviewInput.parse(input);
+            session.review = {
+              verdict: r.verdict,
+              summary: r.summary_ta,
+              findings: r.findings.map((f) => ({
+                severity: f.severity,
+                path: f.path,
+                line: f.line,
+                message: f.message_ta,
+              })),
+            };
+            onTool('🔍 submit_review');
+            return { content: 'Review submitted to the owner.', stop: true };
           }
           case 'write_file': {
             if (mode !== 'execute') break;

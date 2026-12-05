@@ -14,6 +14,7 @@ import { api } from '../api';
 import { href } from '../router';
 import { useResource } from '../useResource';
 import { ErrorBox } from './FieldError';
+import { ReviewCard } from './ReviewCard';
 import { StatusBadge } from './StatusBadge';
 
 const ACTIVE = new Set(['planning', 'executing', 'verifying']);
@@ -183,6 +184,8 @@ export function TaskDetail({ projectId, taskId }: { projectId: string; taskId: s
           <span>diff-ஐப் பார்த்து அனுமதிக்கவும் அல்லது நிராகரிக்கவும் →</span>
         </a>
       )}
+
+      {a?.review && a.review.changeSetId === a.changeSetId && <ReviewCard review={a.review} />}
 
       {a && a.checks.length > 0 && (
         <section className="card">

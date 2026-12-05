@@ -129,6 +129,9 @@ describe('git branch per task', () => {
     expect(await readFile(join(proj, 'src', 'billing.js'), 'utf8')).toContain('Thiran mock agent');
     const after = merged.json<{ task: Task }>().task.agent!.git!;
     expect(after.merged).toMatchObject({ into: 'main', commit: sh('rev-parse', 'main') });
+    const report = merged.json<{ task: Task }>().task.agent!.report!;
+    expect(report).toContain('main`-இல் merge செய்யப்பட்டது');
+    expect(report).not.toContain('இன்னும் merge செய்யப்படவில்லை');
     expect((await gitAct(p, task, 'merge')).json().error).toBe('already_merged');
 
     const audit = (await t.get(`/api/audit?projectId=${p.id}&limit=100`, t.cookie)).json<

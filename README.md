@@ -87,7 +87,9 @@ chat cannot see your files or run anything, and says so.
 1. Create a task, open it, tap **AI திட்டமிடட்டும்**. The agent reads files (read-only) and
    proposes a plan.
 2. **Approve the plan** or **request changes** with written feedback.
-3. The agent proposes complete file contents → a pending change. Review the diff in
+3. A second, read-only AI run reviews the proposed diff and lists concrete problems (advice
+   only, shown next to the diff; `AGENT_REVIEW=off` disables it — ADR 0008).
+   The agent proposes complete file contents → a pending change. Review the diff in
    **Changes** and apply it (two taps) or reject it.
 4. After applying, the project's configured checks run. The task is **completed only if all
    checks pass**; otherwise it needs attention and you can re-plan (failed output is given to

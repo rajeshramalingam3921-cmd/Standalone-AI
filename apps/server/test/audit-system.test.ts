@@ -165,6 +165,7 @@ describe('audit trail', () => {
       .map((e) => `${e.actor}:${e.action}`);
     expect(agentSide).toEqual([
       'agent:agent.plan_ready',
+      'agent:agent.reviewed',
       'agent:agent.change_proposed',
       'system:command.finished',
       'agent:agent.finished',

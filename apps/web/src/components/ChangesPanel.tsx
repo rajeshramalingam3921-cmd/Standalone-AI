@@ -4,6 +4,7 @@ import { api } from '../api';
 import { href } from '../router';
 import { useResource } from '../useResource';
 import { ErrorBox } from './FieldError';
+import { TaskChangeReview } from './ReviewCard';
 
 const TONE: Record<ChangeSetStatus, string> = {
   pending: 'waiting',
@@ -189,6 +190,10 @@ function ChangeDetail({ projectId, changeId }: { projectId: string; changeId: st
           )}
         </div>
       </section>
+
+      {c.taskId && c.source === 'agent' && (
+        <TaskChangeReview projectId={projectId} taskId={c.taskId} changeId={c.id} />
+      )}
 
       {c.files.map((f) => (
         <section key={f.path} className="card">

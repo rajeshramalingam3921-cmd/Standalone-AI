@@ -59,8 +59,8 @@ const toTask = (r: TaskRow): Task => ({
   description: r.description,
   status: r.status as TaskStatus,
   history: r.history,
-  // Agent state written before the git field existed has no `git`.
-  agent: r.agent ? { ...r.agent, git: r.agent.git ?? null } : null,
+  // Agent state written before these fields existed has no `git` / `review`.
+  agent: r.agent ? { ...r.agent, git: r.agent.git ?? null, review: r.agent.review ?? null } : null,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 });

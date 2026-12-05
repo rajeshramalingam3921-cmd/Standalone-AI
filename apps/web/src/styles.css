@@ -719,3 +719,20 @@ details summary {
   gap: 6px;
   align-items: center;
 }
+
+.findings {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.finding {
+  border-left: 3px solid var(--border);
+  padding-left: 8px;
+}
+.finding-high {
+  border-left-color: var(--danger);
+}
+.finding-medium {
+  border-left-color: var(--waiting);
+}

@@ -65,6 +65,45 @@ export const TaskGitStateSchema = z.object({
 });
 export type TaskGitState = z.output<typeof TaskGitStateSchema>;
 
+export const REVIEW_VERDICTS = ['ok', 'concerns', 'do_not_apply'] as const;
+export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number];
+
+export const ReviewFindingSchema = z.object({
+  severity: z.enum(['high', 'medium', 'low']),
+  path: z.string().max(400),
+  line: z.number().int().min(1).nullable(),
+  message: z.string().min(1).max(2000),
+});
+export type ReviewFinding = z.output<typeof ReviewFindingSchema>;
+
+/**
+ * A second, independent AI run that reads the proposed diff before the owner sees it.
+ * Advisory only: it never applies, rejects or changes anything.
+ */
+export const AgentReviewSchema = z.object({
+  changeSetId: z.string(),
+  status: z.enum(['done', 'failed', 'skipped']),
+  model: z.string().nullable(),
+  verdict: z.enum(REVIEW_VERDICTS).nullable(),
+  summary: z.string().max(4000).nullable(),
+  findings: z.array(ReviewFindingSchema).max(30),
+  /** Why the review did not finish (status failed/skipped). */
+  reason: z.string().max(500).nullable(),
+});
+export type AgentReview = z.output<typeof AgentReviewSchema>;
+
+export const REVIEW_VERDICT_LABEL_TA: Readonly<Record<ReviewVerdict, string>> = {
+  ok: '✅ பெரிய பிரச்சனை எதுவும் கண்டறியப்படவில்லை',
+  concerns: '⚠️ கவனிக்க வேண்டியவை உள்ளன',
+  do_not_apply: '⛔ இப்படியே பயன்படுத்த வேண்டாம் என்று பரிந்துரைக்கிறது',
+};
+
+export const REVIEW_SEVERITY_LABEL_TA: Readonly<Record<ReviewFinding['severity'], string>> = {
+  high: 'கடுமையானது',
+  medium: 'நடுத்தரம்',
+  low: 'சிறியது',
+};
+
 export const TaskAgentStateSchema = z.object({
   /** Execution attempts used (each approve → execute counts one). */
   attempts: z.number().int().min(0),
@@ -84,6 +123,8 @@ export const TaskAgentStateSchema = z.object({
   activity: z.array(AgentActivitySchema).max(300),
   usage: z.object({ inputTokens: z.number(), outputTokens: z.number() }),
   git: TaskGitStateSchema.nullable().default(null),
+  /** Independent AI review of the latest proposed change set. */
+  review: AgentReviewSchema.nullable().default(null),
 });
 export type TaskAgentState = z.output<typeof TaskAgentStateSchema>;
 
