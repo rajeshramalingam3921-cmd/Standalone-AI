@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   integer,
@@ -31,6 +32,7 @@ export const projects = pgTable(
     techStack: jsonb('tech_stack').$type<string[]>().notNull().default([]),
     workspacePath: text('workspace_path').notNull().default(''),
     commands: jsonb('commands').$type<ProjectCommands>().notNull().default({}),
+    gitBranches: boolean('git_branches').notNull().default(false),
     createdAt: ts('created_at'),
     updatedAt: ts('updated_at'),
   },

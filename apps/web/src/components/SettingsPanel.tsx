@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { COMMAND_NAMES, type CommandName, type Project } from '@thiran/shared';
+import { COMMAND_NAMES, type CommandName, type GitInfo, type Project } from '@thiran/shared';
 import { api } from '../api';
 import { href } from '../router';
 import { useResource } from '../useResource';
@@ -19,6 +19,7 @@ export function SettingsPanel({ project, onSaved }: { project: Project; onSaved:
     test: project.commands.test?.join(' ') ?? '',
     lint: project.commands.lint?.join(' ') ?? '',
   }));
+  const [gitBranches, setGitBranches] = useState(project.gitBranches);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<{
@@ -34,7 +35,11 @@ export function SettingsPanel({ project, onSaved }: { project: Project; onSaved:
     const commands = Object.fromEntries(
       COMMAND_NAMES.filter((n) => cmds[n].trim()).map((n) => [n, splitArgs(cmds[n])]),
     );
-    const r = await api.updateProject(project.id, { workspacePath: path.trim(), commands });
+    const r = await api.updateProject(project.id, {
+      workspacePath: path.trim(),
+      commands,
+      gitBranches,
+    });
     setSaving(false);
     if (!r.ok) return setFailure(r);
     setSaved(true);
@@ -85,6 +90,23 @@ export function SettingsPanel({ project, onSaved }: { project: Project; onSaved:
           <ErrorBox message={fieldError(failure?.issues, `commands.${n}`)} />
         </label>
       ))}
+      <h3>Git</h3>
+      <GitStatusLine git={ws.state === 'ready' ? ws.data.git : null} />
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={gitBranches}
+          // Turning it on needs a usable repository; turning it off is always allowed.
+          disabled={!gitBranches && !(ws.state === 'ready' && ws.data.git?.state === 'ok')}
+          onChange={(e) => setGitBranches(e.target.checked)}
+        />
+        ஒவ்வொரு AI task-க்கும் தனி git branch
+      </label>
+      <small className="muted">
+        இயக்கினால்: AI மாற்றங்கள் <code className="mono">thiran/task-…</code> branch-இல் commit ஆகும்; உங்கள்
+        மாற்றங்கள் இப்போதுள்ள branch-இல் commit ஆகும். சோதனைகள் வெற்றி பெற்ற பிறகு மட்டுமே task பக்கத்தில் merge
+        செய்யலாம். Commit செய்யப்படாத மாற்றங்கள் இருந்தால் எழுதாது. எதுவும் push செய்யப்படாது.
+      </small>
       <a href={href({ name: 'audit', projectId: project.id })}>இந்த project-இன் செயல்பாட்டுப் பதிவு →</a>
       <button type="submit" className="button" disabled={saving}>
         {saving ? 'சேமிக்கிறது…' : 'சேமி'}
@@ -92,4 +114,22 @@ export function SettingsPanel({ project, onSaved }: { project: Project; onSaved:
       {saved && <p className="badge tone-done">சேமிக்கப்பட்டது</p>}
     </form>
   );
+}
+
+function GitStatusLine({ git }: { git: GitInfo | null }) {
+  if (!git) return null;
+  if (git.state === 'ok') {
+    return (
+      <p className="muted">
+        Branch: <code className="mono">{git.branch ?? '(detached)'}</code> ·{' '}
+        {git.clean ? 'சுத்தமாக உள்ளது' : 'commit செய்யப்படாத மாற்றங்கள் உள்ளன'}
+      </p>
+    );
+  }
+  const text = {
+    none: 'இந்த folder ஒரு git repository அல்ல',
+    not_root: 'இந்த folder git repository-இன் மேல் folder அல்ல',
+    unavailable: 'Server கணினியில் git இல்லை',
+  }[git.state];
+  return <p className="muted">{text}</p>;
 }

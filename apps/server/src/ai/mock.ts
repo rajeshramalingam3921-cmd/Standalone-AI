@@ -93,7 +93,27 @@ export function createMockProvider(opts: { delayMs?: number } = {}): AiProvider 
         };
       const content = (await call('read_file', { path: file })).content;
       const isPlan = req.tools.some((t) => t.name === 'submit_plan');
-      if (isPlan) {
+      const isReview = req.tools.some((t) => t.name === 'submit_review');
+      if (isReview) {
+        // Flags the mock's own marker line, so the review UI can be exercised offline.
+        const body = content.replace(/^\[proposed version, not yet written\]\n/, '');
+        const marked = body.split('\n').findIndex((l) => l.includes('Thiran mock agent'));
+        await call('submit_review', {
+          verdict: marked >= 0 ? 'concerns' : 'ok',
+          summary_ta: '[Mock — உண்மையான AI அல்ல] இது சோதனைக்கான review மட்டுமே.',
+          findings:
+            marked >= 0
+              ? [
+                  {
+                    severity: 'low',
+                    path: file,
+                    line: marked + 1,
+                    message_ta: 'இந்த வரி ஒரு குறிப்பு மட்டுமே; task-ஐச் செய்யவில்லை.',
+                  },
+                ]
+              : [],
+        });
+      } else if (isPlan) {
         await call('submit_plan', {
           summary: `[Mock — உண்மையான AI அல்ல] ${file} file-இல் ஒரு குறிப்பு வரி சேர்க்கப்படும்.`,
           steps: [`${file} படிக்கப்பட்டது`, 'கடைசியில் ஒரு கருத்து வரி சேர்க்கப்படும்'],

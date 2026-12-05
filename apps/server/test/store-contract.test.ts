@@ -177,15 +177,18 @@ describe.each(impls)('Store contract: %s', (_name, make) => {
 
   it('updates projects (incl. commands) and keeps names unique', async () => {
     const a = await s.createProject(project('A'));
+    expect(a.gitBranches).toBe(false); // off unless asked for
     await s.createProject(project('B'));
     const u = await s.updateProject(a.id, {
       workspacePath: '/w/a',
       commands: { test: ['pnpm', 'test'] },
+      gitBranches: true,
     });
     expect(u).toMatchObject({
       name: 'A',
       workspacePath: '/w/a',
       commands: { test: ['pnpm', 'test'] },
+      gitBranches: true,
     });
     expect(await s.getProject(a.id)).toEqual(u);
     await expect(s.updateProject(a.id, { name: 'b' })).rejects.toBeInstanceOf(ConflictError);
@@ -292,6 +295,8 @@ describe.each(impls)('Store contract: %s', (_name, make) => {
       error: null,
       activity: [{ at: '2026-01-01T00:00:00.000Z', kind: 'tool' as const, text: 'read_file a.ts' }],
       usage: { inputTokens: 10, outputTokens: 5 },
+      git: null,
+      review: null,
     };
     const saved = await s.setTaskAgent(p.id, t1.id, state);
     expect(saved.agent).toEqual(state);

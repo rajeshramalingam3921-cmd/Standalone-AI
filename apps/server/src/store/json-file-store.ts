@@ -206,7 +206,13 @@ export async function createJsonFileStore(opts: JsonFileStoreOptions): Promise<S
           throw new ConflictError('A project with this name already exists.');
         }
         const ts = now().toISOString();
-        const project: Project = { ...input, id: newId(), createdAt: ts, updatedAt: ts };
+        const project: Project = {
+          gitBranches: false,
+          ...input,
+          id: newId(),
+          createdAt: ts,
+          updatedAt: ts,
+        };
         d.projects.push(project);
         return structuredClone(project);
       });

@@ -12,6 +12,8 @@ Each phase must pass `pnpm check` and its acceptance criteria before the next st
 | 6     | Agent engine: sandboxed file ops, diffs, approvals, command runner  | Path-escape tests; destructive actions blocked without approval; diff shown before apply                | ✅ Done        |
 | 7     | Logging, audit, backups/rollback, dependency/security checks        | Audit trail for every change; rollback verified on a sample project                                     | ✅ Done        |
 | 8     | End-to-end workflow test, setup/usage/deploy docs                   | Plan→approve→execute→verify→report on a sample project, verified end to end                             | ✅ Done (mock) |
+| 9     | Git branch per task (opt-in), merge after verification              | Commit per applied change; refuses over uncommitted work; merge only for completed tasks                | ✅ Done        |
+| 10    | Second AI review of proposed diffs (advisory)                       | Review shown with every diff; cannot write; failure never blocks; can be turned off                     | ✅ Done (mock) |
 | Later | Templates (business site, dashboard, POS, ERP, accounting, …)       | Each template builds and passes its own tests; no unverified compliance claims                          |                |
 
 ## Phase 1 findings (2026-11-24)
@@ -114,9 +116,37 @@ Each phase must pass `pnpm check` and its acceptance criteria before the next st
 - Guides: SETUP-WINDOWS, IPHONE-ACCESS, USER-GUIDE-TA.
 - **Open verification items:** real Claude run, Windows, physical iPhone/Tailscale.
 
+## Git branch per task (2026-12-03)
+
+- Opt-in per project (Settings → Git). Every applied/reverted change is a commit; each AI task's
+  changes go to `thiran/task-<id8>`, checks run there, and the owner can merge a completed task
+  into its base branch (`--no-ff`) or switch between the branches from the task page (ADR 0007).
+- Refuses to write over uncommitted work, half-done merges/rebases or a detached HEAD; never
+  pushes, rebases or resets; repository hooks never run.
+- Migration `0005_git_branches` (one column, additive).
+- Verified: 8 tests against real git repositories (branch + commit + verify + merge, dirty-tree
+  refusal leaves everything untouched, not-a-repo-root refusal, setting off, merge refused for
+  unverified tasks, switch both ways, second attempt adds a commit, conflicting merge aborted,
+  owner edits/reverts committed, hooks never run — this last test fails if the hook guard is
+  removed); store contract on PostgreSQL 16; task page UI test.
+- Not verified: Windows git, a physical iPhone.
+
+## Second AI review of diffs (2026-12-05)
+
+- Each proposed change is reviewed by a separate, read-only agent run before the owner sees it;
+  verdict and findings are shown on the task and change pages as advice (ADR 0008).
+  `AGENT_REVIEW=off` disables it; `AGENT_REVIEW_MODEL` picks the model.
+- After a merge, the report's Git block is updated (it said "not merged yet" before).
+- Verified: 6 review tests (diff and plan in the prompt, separate model and tools, review cannot
+  write or read secrets, read_file shows the proposal, provider error / no submission recorded as
+  "not reviewed" without blocking, off switch, config validation), task page UI test, browser run
+  at iPhone 13 size with the mock reviewer.
+- **Not verified: a real Claude review** (no API key here) — whether its findings are useful is
+  unknown until `pnpm e2e:live` runs.
+
 ## Possible next steps (not planned yet)
 
-- Second-model review of agent diffs (the "Claude Code review" step of the original plan).
-- Agent-run checks inside the loop (with owner opt-in), git branch per task.
+- Agent-run checks inside the loop (with owner opt-in). Needs a place to run checks without
+  writing to the owner's folder before approval (e.g. a git worktree with dependencies).
 - Multi-user accounts and roles; per-project sharing.
 - Native mobile wrapper (only if the web app proves insufficient on iPhone).

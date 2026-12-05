@@ -55,6 +55,13 @@ Every applied change (yours or the agent's) can be rolled back from **Changes**,
 the files were not edited afterwards. This works without git. For anything older, use your
 project's own version control.
 
+With **Settings → Git → branch per task** on, every applied change and every rollback is also a
+git commit (author `Thiran AI`), and each AI task's work sits on its own `thiran/task-…` branch
+until you merge it from the task page (only after all checks passed). Thiran never pushes,
+rebases or resets. To throw a task's work away, check out the base branch and delete the
+branch yourself (`git branch -D thiran/task-…`). Upgrading needs `pnpm db:migrate`
+(migration `0005_git_branches`, adds one column).
+
 ## Audit log
 
 - Owner actions, agent steps and system checks: sign-in (and failed attempts), project and

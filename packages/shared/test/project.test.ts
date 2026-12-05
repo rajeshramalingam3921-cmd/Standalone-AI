@@ -9,6 +9,7 @@ describe('ProjectCreateSchema', () => {
       techStack: [],
       workspacePath: '',
       commands: {},
+      gitBranches: false,
     });
   });
 

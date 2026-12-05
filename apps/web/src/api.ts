@@ -25,6 +25,8 @@ import {
   type ChatSendInput,
   type ChatStreamEvent,
   type Conversation,
+  type GitInfo,
+  type TaskGitAction,
 } from '@thiran/shared';
 
 export type Result<T> =
@@ -70,6 +72,19 @@ const ERROR_TA: Record<string, string> = {
   attempt_limit: 'இந்த task-க்கான முயற்சி வரம்பு முடிந்தது',
   plan_limit: 'இந்த task-க்கான திட்ட வரம்பு முடிந்தது',
   no_plan: 'அனுமதிக்க ஒரு திட்டம் இல்லை',
+  git_unavailable: 'Server கணினியில் git நிறுவப்படவில்லை',
+  git_not_repo: 'Project folder ஒரு git repository அல்ல (Settings-இல் git branch அமைப்பை அணைக்கலாம்)',
+  git_not_root: 'Project folder அதன் git repository-இன் மேல் folder அல்ல',
+  git_dirty: 'Commit செய்யப்படாத மாற்றங்கள் உள்ளன. முதலில் அவற்றை commit அல்லது stash செய்யுங்கள்',
+  git_detached: 'எந்த branch-உம் checkout செய்யப்படவில்லை (detached HEAD)',
+  git_in_progress: 'ஒரு merge/rebase பாதியில் உள்ளது. முதலில் அதை முடியுங்கள்',
+  git_branch_exists: 'இந்தப் பெயரில் ஏற்கனவே ஒரு branch உள்ளது',
+  git_branch_missing: 'அந்த branch இப்போது இல்லை',
+  git_merge_conflict: 'Branches முரண்படுகின்றன; எதுவும் merge செய்யப்படவில்லை',
+  git_failed: 'Git செயல் தோல்வியடைந்தது',
+  no_task_branch: 'இந்த task-க்கு git branch இல்லை',
+  not_verified: 'எல்லாச் சோதனைகளும் வெற்றி பெற்ற task-ஐ மட்டுமே merge செய்யலாம்',
+  already_merged: 'ஏற்கனவே merge செய்யப்பட்டது',
 };
 
 function errorResult(
@@ -240,6 +255,11 @@ export const api = {
   listTasks: (projectId: string) => request<Task[]>(`/api/projects/${enc(projectId)}/tasks`),
   createTask: (projectId: string, input: TaskCreateInput) =>
     request<Task>(`/api/projects/${enc(projectId)}/tasks`, { method: 'POST', body: input }),
+  taskGit: (projectId: string, taskId: string, action: TaskGitAction) =>
+    request<{ task: Task; git: GitInfo }>(
+      `/api/projects/${enc(projectId)}/tasks/${enc(taskId)}/git`,
+      { method: 'POST', body: { action } },
+    ),
   taskAction: (projectId: string, taskId: string, action: UserTaskAction, feedback?: string) =>
     request<Task>(`/api/projects/${enc(projectId)}/tasks/${enc(taskId)}/actions`, {
       method: 'POST',

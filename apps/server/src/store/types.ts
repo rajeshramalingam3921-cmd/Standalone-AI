@@ -14,7 +14,10 @@ import type {
 } from '@thiran/shared';
 import type { z } from 'zod';
 
-export type NewProject = z.output<typeof ProjectCreateSchema>;
+/** gitBranches is optional for callers (defaults to off), like in the API schema. */
+export type NewProject = Omit<z.output<typeof ProjectCreateSchema>, 'gitBranches'> & {
+  gitBranches?: boolean;
+};
 export type NewTask = z.output<typeof TaskCreateSchema>;
 export type ProjectPatch = Partial<NewProject>;
 export type RunPatch = Pick<CommandRun, 'status' | 'exitCode' | 'output' | 'finishedAt'>;

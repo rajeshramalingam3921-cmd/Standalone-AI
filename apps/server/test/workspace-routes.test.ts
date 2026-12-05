@@ -45,7 +45,7 @@ describe('workspace access', () => {
   it('reports folder state without leaking the resolved path', async () => {
     const ok = await project();
     const res = await get(`/api/projects/${ok.id}/workspace`);
-    expect(res.json()).toEqual({ state: 'ok', commands: {} });
+    expect(res.json()).toEqual({ state: 'ok', commands: {}, git: { state: 'none' } });
     const out = await project(join(base, 'outside'));
     expect((await get(`/api/projects/${out.id}/workspace`)).json().state).toBe('not_allowed');
     const none = await project('');

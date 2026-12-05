@@ -73,6 +73,12 @@ const EnvSchema = z
     AGENT_MAX_TURNS: z.coerce.number().int().min(1).max(200).default(30),
     /** Input+output tokens per agent run. */
     AGENT_TOKEN_BUDGET: z.coerce.number().int().min(1_000).max(20_000_000).default(1_500_000),
+    /** Second AI run that reviews each proposed diff before the owner sees it. */
+    AGENT_REVIEW: z.enum(['on', 'off']).default('on'),
+    /** Model for the review (defaults to AI_DEFAULT_MODEL). Must be one of AI_MODELS. */
+    AGENT_REVIEW_MODEL: z.string().min(1).optional(),
+    /** Input+output tokens for one review. */
+    AGENT_REVIEW_TOKEN_BUDGET: z.coerce.number().int().min(1_000).max(5_000_000).default(400_000),
     AGENT_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(7_200_000).default(1_200_000),
     /** Where `pnpm backup` writes backups. Keep it out of the repository and copy it off-machine. */
     BACKUP_DIR: z.string().min(1).default('.thiran-backups'),
@@ -109,6 +115,13 @@ const EnvSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['AI_DEFAULT_MODEL'],
+        message: 'Must be one of AI_MODELS.',
+      });
+    }
+    if (env.AGENT_REVIEW_MODEL && !env.AI_MODELS.includes(env.AGENT_REVIEW_MODEL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AGENT_REVIEW_MODEL'],
         message: 'Must be one of AI_MODELS.',
       });
     }

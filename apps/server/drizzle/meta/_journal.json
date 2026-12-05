@@ -36,6 +36,13 @@
       "when": 1795582087564,
       "tag": "0004_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796321495595,
+      "tag": "0005_git_branches",
+      "breakpoints": true
     }
   ]
 }
