@@ -29,6 +29,7 @@ export const AUDIT_ACTIONS = [
   'git.failed',
   'data.imported',
   'backup.created',
+  'template.scaffolded',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -75,6 +76,7 @@ export const AUDIT_ACTION_LABEL_TA: Readonly<Record<AuditAction, string>> = {
   'git.failed': 'Git செயல் தோல்வி',
   'data.imported': 'தரவு import செய்யப்பட்டது',
   'backup.created': 'Backup எடுக்கப்பட்டது',
+  'template.scaffolded': 'Template மூலம் project உருவாக்கப்பட்டது',
 };
 
 export const AUDIT_ACTOR_LABEL_TA: Readonly<Record<AuditActor, string>> = {

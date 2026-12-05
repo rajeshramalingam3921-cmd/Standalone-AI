@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{PROJECT_NAME_HTML}}</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 1.5rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        border: 1px solid #d1d5db;
+        padding: 0.5rem;
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>{{PROJECT_NAME_HTML}}</h1>
+    <p><small>Starter double-entry ledger — review books with a qualified accountant.</small></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Account</th>
+          <th>Debit</th>
+          <th>Credit</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script type="module">
+      const res = await fetch('/api/trial-balance');
+      const { rows } = await res.json();
+      const tbody = document.getElementById('rows');
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        for (const val of [
+          r.code,
+          r.name,
+          (r.debitMinor / 100).toFixed(2),
+          (r.creditMinor / 100).toFixed(2),
+        ]) {
+          const td = document.createElement('td');
+          td.textContent = val;
+          tr.append(td);
+        }
+        tbody.append(tr);
+      }
+    </script>
+  </body>
+</html>

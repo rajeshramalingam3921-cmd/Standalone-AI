@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{PROJECT_NAME_HTML}}</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 1.5rem;
+      }
+      .item {
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        padding: 0.75rem;
+        margin: 0.5rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>{{PROJECT_NAME_HTML}}</h1>
+    <p><small>Starter register — configure local tax rules before production use.</small></p>
+    <div id="catalog"></div>
+    <script type="module">
+      const res = await fetch('/api/catalog');
+      const { items } = await res.json();
+      const root = document.getElementById('catalog');
+      for (const item of items) {
+        const el = document.createElement('div');
+        el.className = 'item';
+        el.textContent = `${item.sku} · ${item.name} · ${(item.unitPriceMinor / 100).toFixed(2)} (stock: ${item.stock})`;
+        root.append(el);
+      }
+    </script>
+  </body>
+</html>

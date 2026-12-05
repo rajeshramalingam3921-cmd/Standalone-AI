@@ -27,6 +27,8 @@ import {
   type Conversation,
   type GitInfo,
   type TaskGitAction,
+  type ProjectTemplate,
+  type TemplateScaffoldInput,
 } from '@thiran/shared';
 
 export type Result<T> =
@@ -85,6 +87,9 @@ const ERROR_TA: Record<string, string> = {
   no_task_branch: 'இந்த task-க்கு git branch இல்லை',
   not_verified: 'எல்லாச் சோதனைகளும் வெற்றி பெற்ற task-ஐ மட்டுமே merge செய்யலாம்',
   already_merged: 'ஏற்கனவே merge செய்யப்பட்டது',
+  not_allowed: 'இந்த folder அனுமதிக்கப்பட்ட WORKSPACE_ROOTS உள்ளே இல்லை',
+  invalid_path: 'Folder பாதை தவறானது',
+  folder_not_empty: 'இந்த folder-இல் ஏற்கனவே files உள்ளன; புதிய அல்லது காலி folder தேர்வு செய்யவும்',
 };
 
 function errorResult(
@@ -252,6 +257,9 @@ export const api = {
   getProject: (id: string) => request<Project>(`/api/projects/${enc(id)}`),
   createProject: (input: ProjectCreateInput) =>
     request<Project>('/api/projects', { method: 'POST', body: input }),
+  listTemplates: () => request<ProjectTemplate[]>('/api/templates'),
+  scaffoldTemplate: (input: TemplateScaffoldInput) =>
+    request<Project>('/api/templates/scaffold', { method: 'POST', body: input }),
   listTasks: (projectId: string) => request<Task[]>(`/api/projects/${enc(projectId)}/tasks`),
   createTask: (projectId: string, input: TaskCreateInput) =>
     request<Task>(`/api/projects/${enc(projectId)}/tasks`, { method: 'POST', body: input }),

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{PROJECT_NAME_HTML}}</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        line-height: 1.6;
+        color: #1f2937;
+      }
+      .card {
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 1rem;
+        margin: 0.75rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>{{PROJECT_NAME_HTML}}</h1>
+      <p>Welcome! Browse our services or send us an inquiry.</p>
+    </header>
+    <main>
+      <section>
+        <h2>Services</h2>
+        <div id="services"></div>
+      </section>
+    </main>
+    <script type="module">
+      const res = await fetch('/api/services');
+      const { services } = await res.json();
+      const root = document.getElementById('services');
+      for (const s of services) {
+        const el = document.createElement('article');
+        el.className = 'card';
+        const h3 = document.createElement('h3');
+        h3.textContent = s.title;
+        const p = document.createElement('p');
+        p.textContent = s.summary;
+        el.append(h3, p);
+        root.append(el);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{PROJECT_NAME_HTML}}</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 1.5rem;
+      }
+      .row {
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        padding: 0.75rem;
+        margin: 0.5rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>{{PROJECT_NAME_HTML}}</h1>
+    <div id="inventory"></div>
+    <script type="module">
+      const res = await fetch('/api/inventory');
+      const { items } = await res.json();
+      const root = document.getElementById('inventory');
+      for (const item of items) {
+        const el = document.createElement('div');
+        el.className = 'row';
+        el.textContent = `${item.sku} · ${item.name} · On hand: ${item.onHand}${item.lowStock ? ' (LOW STOCK)' : ''}`;
+        root.append(el);
+      }
+    </script>
+  </body>
+</html>

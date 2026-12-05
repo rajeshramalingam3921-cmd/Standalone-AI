@@ -15,6 +15,7 @@ import type { AppConfig } from './config.js';
 import { registerChatRoutes } from './routes/chat.js';
 import { registerProjectRoutes } from './routes/projects.js';
 import { registerSystemRoutes } from './routes/system.js';
+import { registerTemplateRoutes } from './routes/templates.js';
 import { registerWorkspaceRoutes } from './routes/workspace.js';
 import type { Store } from './store/types.js';
 import { VERSION } from './version.js';
@@ -181,6 +182,7 @@ export async function buildApp(
   app.decorate('agent', agent);
 
   registerProjectRoutes(app, store, agent);
+  registerTemplateRoutes(app, store, config);
   registerChatRoutes(app, store, config, provider, opts.now);
   registerWorkspaceRoutes(app, store, config, locks, agent, opts.now);
   registerSystemRoutes(app, store, config, provider, opts.now);
