@@ -10,6 +10,7 @@ describe('ProjectCreateSchema', () => {
       workspacePath: '',
       commands: {},
       gitBranches: false,
+      worktreeChecks: false,
     });
   });
 

@@ -33,6 +33,7 @@ export const projects = pgTable(
     workspacePath: text('workspace_path').notNull().default(''),
     commands: jsonb('commands').$type<ProjectCommands>().notNull().default({}),
     gitBranches: boolean('git_branches').notNull().default(false),
+    worktreeChecks: boolean('worktree_checks').notNull().default(false),
     createdAt: ts('created_at'),
     updatedAt: ts('updated_at'),
   },

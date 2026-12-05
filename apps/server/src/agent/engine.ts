@@ -5,6 +5,7 @@ import {
   InvalidTransitionError,
   REVIEW_VERDICT_LABEL_TA,
   type AgentActivity,
+  type AgentPreChecks,
   type AgentReview,
   type ChangeSetView,
   type ChangeSet,
@@ -25,6 +26,7 @@ import { buildReport, gitSection } from './report.js';
 import { runCommand } from './runner.js';
 import { createToolSession } from './tools.js';
 import { openWorkspace, resolveWorkspace, type Workspace } from './workspace.js';
+import { runWorktreePreChecks } from './worktree.js';
 
 export const emptyAgentState = (): TaskAgentState => ({
   attempts: 0,
@@ -41,6 +43,7 @@ export const emptyAgentState = (): TaskAgentState => ({
   usage: { inputTokens: 0, outputTokens: 0 },
   git: null,
   review: null,
+  preChecks: null,
 });
 
 const STOP_REASON_TA: Record<string, string> = {
@@ -107,6 +110,7 @@ export class AgentEngine {
         a.report = null;
         a.changeSetId = null;
         a.review = null;
+        a.preChecks = null;
         // Previous check results are kept: the planner reads them to learn from failures.
         a.summary = null;
         this.log(
@@ -122,6 +126,7 @@ export class AgentEngine {
         a.attempts += 1;
         a.checks = [];
         a.review = null;
+        a.preChecks = null;
         this.log(a, 'info', `திட்டம் அனுமதிக்கப்பட்டது; முயற்சி ${a.attempts}`);
       });
       this.spawn(task, (signal) => this.executeJob(project, task.id, signal));
@@ -359,6 +364,8 @@ export class AgentEngine {
       }
       // An independent AI run reads the diff first; the owner sees its findings with it.
       const review = await this.review(fresh, ws, task, cs, signal);
+      // Optional pre-approval checks inside an isolated temporary git worktree.
+      const preChecks = await this.preCheckInWorktree(fresh, ws, task, cs, signal);
       await this.d.store.createChangeSet(cs);
       await this.d.audit?.record({
         actor: 'agent',
@@ -372,6 +379,7 @@ export class AgentEngine {
         a.changeSetId = cs.id;
         a.summary = session.summary ?? null;
         a.review = review;
+        a.preChecks = preChecks;
         a.phase = 'awaiting_diff';
         this.log(
           a,
@@ -382,6 +390,58 @@ export class AgentEngine {
     } catch (e) {
       await this.handleJobError(fresh, taskId, e);
     }
+  }
+
+  /**
+   * Opt-in pre-approval checks inside an isolated detached git worktree.
+   * Never mutates the owner's working folder; failures inform the owner without blocking diff view.
+   */
+  private async preCheckInWorktree(
+    project: Project,
+    ws: Workspace,
+    task: Task,
+    cs: ChangeSet,
+    signal: AbortSignal,
+  ): Promise<AgentPreChecks | null> {
+    if (!project.worktreeChecks) return null;
+    const configured = this.configuredChecks(project);
+    const wanted = (task.agent?.plan?.checks ?? []).filter((c) => configured.includes(c));
+    const toRun = wanted.length ? wanted : configured;
+    await this.activity(project.id, task.id, 'info', 'தனி git worktree-இல் முன்-சோதனைகள் தொடங்குகின்றன');
+    const res = await runWorktreePreChecks({
+      project,
+      repoRoot: ws.root,
+      changeSet: cs,
+      checks: toRun,
+      timeoutMs: this.d.config.COMMAND_TIMEOUT_MS,
+      maxOutput: this.d.config.COMMAND_OUTPUT_MAX,
+      signal,
+      onActivity: (line) => void this.activity(project.id, task.id, 'info', line),
+    });
+    await this.d.audit?.record({
+      actor: 'system',
+      action: 'agent.prechecks',
+      projectId: project.id,
+      targetType: 'change',
+      targetId: cs.id,
+      detail: {
+        taskId: task.id,
+        status: res.status,
+        checks: res.results.map((r) => `${r.name}:${r.status}`),
+        ...(res.reason && { reason: res.reason }),
+      },
+    });
+    await this.activity(
+      project.id,
+      task.id,
+      res.status === 'passed' ? 'info' : 'error',
+      res.status === 'passed'
+        ? 'Worktree முன்-சோதனைகள் வெற்றி பெற்றன ✓'
+        : res.status === 'skipped'
+          ? `Worktree முன்-சோதனைகள் தவிர்க்கப்பட்டன (${res.reason ?? 'skipped'})`
+          : 'Worktree முன்-சோதனைகளில் தோல்வி ஏற்பட்டது',
+    );
+    return res;
   }
 
   /**

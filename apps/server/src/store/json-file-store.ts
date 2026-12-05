@@ -208,6 +208,7 @@ export async function createJsonFileStore(opts: JsonFileStoreOptions): Promise<S
         const ts = now().toISOString();
         const project: Project = {
           gitBranches: false,
+          worktreeChecks: false,
           ...input,
           id: newId(),
           createdAt: ts,

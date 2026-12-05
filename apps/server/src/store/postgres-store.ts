@@ -48,6 +48,7 @@ const toProject = (r: ProjectRow): Project => ({
   workspacePath: r.workspacePath,
   commands: r.commands,
   gitBranches: r.gitBranches,
+  worktreeChecks: r.worktreeChecks,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 });
@@ -59,8 +60,15 @@ const toTask = (r: TaskRow): Task => ({
   description: r.description,
   status: r.status as TaskStatus,
   history: r.history,
-  // Agent state written before these fields existed has no `git` / `review`.
-  agent: r.agent ? { ...r.agent, git: r.agent.git ?? null, review: r.agent.review ?? null } : null,
+  // Agent state written before these fields existed has no `git` / `review` / `preChecks`.
+  agent: r.agent
+    ? {
+        ...r.agent,
+        git: r.agent.git ?? null,
+        review: r.agent.review ?? null,
+        preChecks: r.agent.preChecks ?? null,
+      }
+    : null,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 });

@@ -20,6 +20,7 @@ export function SettingsPanel({ project, onSaved }: { project: Project; onSaved:
     lint: project.commands.lint?.join(' ') ?? '',
   }));
   const [gitBranches, setGitBranches] = useState(project.gitBranches);
+  const [worktreeChecks, setWorktreeChecks] = useState(project.worktreeChecks);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<{
@@ -39,6 +40,7 @@ export function SettingsPanel({ project, onSaved }: { project: Project; onSaved:
       workspacePath: path.trim(),
       commands,
       gitBranches,
+      worktreeChecks,
     });
     setSaving(false);
     if (!r.ok) return setFailure(r);
@@ -106,6 +108,19 @@ export function SettingsPanel({ project, onSaved }: { project: Project; onSaved:
         இயக்கினால்: AI மாற்றங்கள் <code className="mono">thiran/task-…</code> branch-இல் commit ஆகும்; உங்கள்
         மாற்றங்கள் இப்போதுள்ள branch-இல் commit ஆகும். சோதனைகள் வெற்றி பெற்ற பிறகு மட்டுமே task பக்கத்தில் merge
         செய்யலாம். Commit செய்யப்படாத மாற்றங்கள் இருந்தால் எழுதாது. எதுவும் push செய்யப்படாது.
+      </small>
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={worktreeChecks}
+          disabled={!worktreeChecks && !(ws.state === 'ready' && ws.data.git?.state === 'ok')}
+          onChange={(e) => setWorktreeChecks(e.target.checked)}
+        />
+        அனுமதிக்கு முன் தனி git worktree-இல் சோதனைகளை ஓட்டு
+      </label>
+      <small className="muted">
+        இயக்கினால்: AI மாற்றங்களை உங்கள் folder-இல் எழுதுவதற்கு முன்பே தற்காலிக git worktree-இல் அமைக்கப்பட்ட
+        சோதனை commands ஓட்டி முடிவுகளைக் காட்டும். Worktree தானாக அழிக்கப்படும்.
       </small>
       <a href={href({ name: 'audit', projectId: project.id })}>இந்த project-இன் செயல்பாட்டுப் பதிவு →</a>
       <button type="submit" className="button" disabled={saving}>

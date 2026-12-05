@@ -41,6 +41,11 @@ export const ProjectCreateSchema = z.object({
    * Needs the project folder to be the root of a git repository.
    */
   gitBranches: z.boolean().default(false),
+  /**
+   * Run owner-configured check commands on AI proposed changes inside a temporary
+   * git worktree before asking the owner to approve the diff.
+   */
+  worktreeChecks: z.boolean().default(false),
 });
 export type ProjectCreateInput = z.input<typeof ProjectCreateSchema>;
 
@@ -53,6 +58,7 @@ export const ProjectUpdateSchema = z
     workspacePath: singleLine(500),
     commands: ProjectCommandsSchema,
     gitBranches: z.boolean(),
+    worktreeChecks: z.boolean(),
   })
   .partial()
   .strict();

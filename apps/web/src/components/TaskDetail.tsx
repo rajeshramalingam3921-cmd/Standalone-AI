@@ -187,6 +187,32 @@ export function TaskDetail({ projectId, taskId }: { projectId: string; taskId: s
 
       {a?.review && a.review.changeSetId === a.changeSetId && <ReviewCard review={a.review} />}
 
+      {a?.preChecks && a.preChecks.changeSetId === a.changeSetId && (
+        <section className="card" aria-label="Worktree pre-checks">
+          <h3>தனி worktree முன்-சோதனைகள்</h3>
+          <p className="muted">
+            {a.preChecks.status === 'passed'
+              ? '✅ அனுமதிக்கு முன் சோதனைகள் வெற்றி பெற்றன (உங்கள் folder இன்னும் மாற்றப்படவில்லை)'
+              : a.preChecks.status === 'skipped'
+                ? `தவிர்க்கப்பட்டது (${a.preChecks.reason ?? 'skipped'})`
+                : '❌ சில முன்-சோதனைகள் தோல்வியடைந்தன (உங்கள் folder இன்னும் மாற்றப்படவில்லை)'}
+          </p>
+          {a.preChecks.results.length > 0 && (
+            <ul>
+              {a.preChecks.results.map((c) => (
+                <li key={c.name}>
+                  <strong>{c.name}</strong>: {RUN_STATUS_LABEL_TA[c.status]}
+                  {c.exitCode !== null && ` (exit ${c.exitCode})`}
+                  {c.status !== 'passed' && c.outputSnippet && (
+                    <pre className="mono pre">{c.outputSnippet}</pre>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {a && a.checks.length > 0 && (
         <section className="card">
           <h3>சோதனை முடிவுகள்</h3>

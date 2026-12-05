@@ -299,6 +299,7 @@ describe('context helpers', () => {
       techStack: ['React'],
       workspacePath: '',
       gitBranches: false,
+      worktreeChecks: false,
       commands: {},
       createdAt: '',
       updatedAt: '',

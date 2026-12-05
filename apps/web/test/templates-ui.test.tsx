@@ -40,6 +40,7 @@ describe('NewProject template picker', () => {
       workspacePath: '/work/shop-pos',
       commands: { build: ['node', 'scripts/build.mjs'], test: ['node', '--test'] },
       gitBranches: false,
+      worktreeChecks: false,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     };

@@ -99,6 +99,7 @@ export function registerProjectRoutes(
         fields: Object.keys(patch),
         ...(patch.workspacePath !== undefined && { workspacePath: patch.workspacePath }),
         ...(patch.gitBranches !== undefined && { gitBranches: patch.gitBranches }),
+        ...(patch.worktreeChecks !== undefined && { worktreeChecks: patch.worktreeChecks }),
         ...(patch.commands !== undefined && {
           commands: Object.entries(patch.commands).map(([k, v]) => `${k}: ${(v ?? []).join(' ')}`),
         }),

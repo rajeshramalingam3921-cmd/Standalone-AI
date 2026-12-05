@@ -104,6 +104,27 @@ export const REVIEW_SEVERITY_LABEL_TA: Readonly<Record<ReviewFinding['severity']
   low: 'சிறியது',
 };
 
+export const PreCheckItemSchema = z.object({
+  name: z.enum(COMMAND_NAMES),
+  status: z.enum(['passed', 'failed', 'timeout', 'error']),
+  exitCode: z.number().int().nullable(),
+  /** Tail snippet of combined output so the owner can diagnose failures before applying. */
+  outputSnippet: z.string().max(4000),
+});
+export type PreCheckItem = z.output<typeof PreCheckItemSchema>;
+
+/**
+ * Advisory pre-approval check run inside an isolated temporary git worktree.
+ * Never mutates the owner's working folder before approval.
+ */
+export const AgentPreChecksSchema = z.object({
+  changeSetId: z.string(),
+  status: z.enum(['passed', 'failed', 'skipped', 'error']),
+  results: z.array(PreCheckItemSchema).max(10),
+  reason: z.string().max(500).nullable(),
+});
+export type AgentPreChecks = z.output<typeof AgentPreChecksSchema>;
+
 export const TaskAgentStateSchema = z.object({
   /** Execution attempts used (each approve → execute counts one). */
   attempts: z.number().int().min(0),
@@ -125,6 +146,8 @@ export const TaskAgentStateSchema = z.object({
   git: TaskGitStateSchema.nullable().default(null),
   /** Independent AI review of the latest proposed change set. */
   review: AgentReviewSchema.nullable().default(null),
+  /** Opt-in pre-approval checks run in an isolated git worktree. */
+  preChecks: AgentPreChecksSchema.nullable().default(null),
 });
 export type TaskAgentState = z.output<typeof TaskAgentStateSchema>;
 

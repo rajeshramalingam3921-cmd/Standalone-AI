@@ -297,6 +297,7 @@ describe.each(impls)('Store contract: %s', (_name, make) => {
       usage: { inputTokens: 10, outputTokens: 5 },
       git: null,
       review: null,
+      preChecks: null,
     };
     const saved = await s.setTaskAgent(p.id, t1.id, state);
     expect(saved.agent).toEqual(state);
