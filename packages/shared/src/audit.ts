@@ -31,6 +31,10 @@ export const AUDIT_ACTIONS = [
   'data.imported',
   'backup.created',
   'template.scaffolded',
+  'user.created',
+  'user.updated',
+  'project.member_set',
+  'project.member_removed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -79,6 +83,10 @@ export const AUDIT_ACTION_LABEL_TA: Readonly<Record<AuditAction, string>> = {
   'data.imported': 'தரவு import செய்யப்பட்டது',
   'backup.created': 'Backup எடுக்கப்பட்டது',
   'template.scaffolded': 'Template மூலம் project உருவாக்கப்பட்டது',
+  'user.created': 'பயனர் கணக்கு உருவாக்கப்பட்டது',
+  'user.updated': 'பயனர் கணக்கு மாற்றப்பட்டது',
+  'project.member_set': 'Project பகிர்வு/பங்கு அமைக்கப்பட்டது',
+  'project.member_removed': 'Project பகிர்வு நீக்கப்பட்டது',
 };
 
 export const AUDIT_ACTOR_LABEL_TA: Readonly<Record<AuditActor, string>> = {

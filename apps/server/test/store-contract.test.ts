@@ -400,6 +400,8 @@ describe.runIf(PG_URL)('JSON → PostgreSQL import', () => {
       changeSets: [],
       runs: [],
       audit: [],
+      users: [],
+      projectMembers: [],
     };
     expect(await importSnapshot(pool!, snapshot)).toEqual({ projects: 1, tasks: 1 });
 
@@ -423,6 +425,8 @@ describe.runIf(PG_URL)('JSON → PostgreSQL import', () => {
         changeSets: [],
         runs: [],
         audit: [],
+        users: [],
+        projectMembers: [],
       }),
     ).rejects.toBeInstanceOf(ConflictError);
   });

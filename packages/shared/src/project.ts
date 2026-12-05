@@ -117,4 +117,7 @@ export interface SessionStatus {
   setupRequired: boolean;
 }
 
-export const LoginSchema = z.object({ password: z.string().min(1).max(1024) });
+export const LoginSchema = z.object({
+  username: z.string().trim().max(64).optional(),
+  password: z.string().min(1).max(1024),
+});

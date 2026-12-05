@@ -7,3 +7,4 @@ export * from './workspace.js';
 export * from './agent.js';
 export * from './audit.js';
 export * from './templates.js';
+export * from './users.js';

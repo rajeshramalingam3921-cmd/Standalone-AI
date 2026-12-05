@@ -7,10 +7,13 @@ import type {
   Conversation,
   Project,
   ProjectCreateSchema,
+  ProjectMember,
+  ProjectRole,
   Task,
   TaskCreateSchema,
   TaskAgentState,
   TaskStatus,
+  UserAccount,
 } from '@thiran/shared';
 import type { z } from 'zod';
 
@@ -29,8 +32,14 @@ export type RunPatch = Pick<CommandRun, 'status' | 'exitCode' | 'output' | 'fini
 export interface SessionRecord {
   /** SHA-256 of the session token. The raw token is never stored. */
   tokenHash: string;
+  /** null = installation owner; UUID = member account in `users`. */
+  userId?: string | null;
   createdAt: string;
   expiresAt: string;
+}
+
+export interface UserRecord extends UserAccount {
+  passwordHash: string;
 }
 
 /**
@@ -42,6 +51,7 @@ export interface Store {
   readonly kind: 'json' | 'postgres';
 
   listProjects(): Promise<Project[]>;
+  listProjectsForUser(userId: string): Promise<Project[]>;
   getProject(projectId: string): Promise<Project | undefined>;
   createProject(input: NewProject): Promise<Project>;
   /** Update fields of a project. Throws ConflictError on a duplicate name. */
@@ -108,6 +118,21 @@ export interface Store {
   getSession(tokenHash: string): Promise<SessionRecord | undefined>;
   deleteSession(tokenHash: string): Promise<void>;
   deleteExpiredSessions(now: Date): Promise<number>;
+
+  listUsers(): Promise<UserAccount[]>;
+  getUserById(userId: string): Promise<UserRecord | undefined>;
+  getUserByUsername(username: string): Promise<UserRecord | undefined>;
+  createUser(input: { username: string; passwordHash: string }): Promise<UserAccount>;
+  /** Updates user and revokes their active sessions on disable or password change. */
+  updateUser(
+    userId: string,
+    patch: { disabled?: boolean; passwordHash?: string },
+  ): Promise<UserAccount>;
+
+  listProjectMembers(projectId: string): Promise<ProjectMember[]>;
+  getProjectMemberRole(projectId: string, userId: string): Promise<ProjectRole | undefined>;
+  setProjectMember(projectId: string, userId: string, role: ProjectRole): Promise<ProjectMember>;
+  removeProjectMember(projectId: string, userId: string): Promise<boolean>;
 
   close(): Promise<void>;
 }

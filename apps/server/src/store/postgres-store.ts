@@ -17,8 +17,11 @@ import {
   type ChatMessageStatus,
   type Conversation,
   type Project,
+  type ProjectMember,
+  type ProjectRole,
   type Task,
   type TaskStatus,
+  type UserAccount,
 } from '@thiran/shared';
 import * as schema from '../db/schema.js';
 import {
@@ -28,13 +31,22 @@ import {
   commandRuns,
   conversations,
   owner,
+  projectMembers,
   projects,
   sessions,
   tasks,
+  users,
 } from '../db/schema.js';
 import { ConflictError, NotFoundError } from './errors.js';
 import type { Data } from './json-file-store.js';
-import type { NewProject, NewTask, ProjectPatch, SessionRecord, Store } from './types.js';
+import type {
+  NewProject,
+  NewTask,
+  ProjectPatch,
+  SessionRecord,
+  Store,
+  UserRecord,
+} from './types.js';
 
 type Db = NodePgDatabase<typeof schema>;
 type ProjectRow = typeof projects.$inferSelect;
@@ -150,6 +162,16 @@ export function createPostgresStore(opts: PostgresStoreOptions): Store {
     async listProjects() {
       const rows = await db.select().from(projects).orderBy(desc(projects.createdAt));
       return rows.map(toProject);
+    },
+
+    async listProjectsForUser(userId) {
+      const rows = await db
+        .select({ project: projects })
+        .from(projectMembers)
+        .innerJoin(projects, eq(projectMembers.projectId, projects.id))
+        .where(eq(projectMembers.userId, userId))
+        .orderBy(desc(projects.createdAt));
+      return rows.map((r) => toProject(r.project));
     },
 
     async getProject(projectId) {
@@ -501,6 +523,7 @@ export function createPostgresStore(opts: PostgresStoreOptions): Store {
     async createSession(s: SessionRecord) {
       await db.insert(sessions).values({
         tokenHash: s.tokenHash,
+        userId: s.userId ?? null,
         createdAt: new Date(s.createdAt),
         expiresAt: new Date(s.expiresAt),
       });
@@ -511,6 +534,7 @@ export function createPostgresStore(opts: PostgresStoreOptions): Store {
       return (
         row && {
           tokenHash: row.tokenHash,
+          userId: row.userId ?? null,
           createdAt: row.createdAt.toISOString(),
           expiresAt: row.expiresAt.toISOString(),
         }
@@ -524,6 +548,174 @@ export function createPostgresStore(opts: PostgresStoreOptions): Store {
     async deleteExpiredSessions(at) {
       const res = await db.delete(sessions).where(lte(sessions.expiresAt, at));
       return res.rowCount ?? 0;
+    },
+
+    async listUsers(): Promise<UserAccount[]> {
+      const rows = await db.select().from(users).orderBy(asc(users.username));
+      return rows.map((r) => ({
+        id: r.id,
+        username: r.username,
+        role: 'member',
+        disabled: r.disabled,
+        createdAt: r.createdAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+      }));
+    },
+
+    async getUserById(userId): Promise<UserRecord | undefined> {
+      const [r] = await db.select().from(users).where(eq(users.id, userId));
+      return (
+        r && {
+          id: r.id,
+          username: r.username,
+          role: 'member',
+          passwordHash: r.passwordHash,
+          disabled: r.disabled,
+          createdAt: r.createdAt.toISOString(),
+          updatedAt: r.updatedAt.toISOString(),
+        }
+      );
+    },
+
+    async getUserByUsername(username): Promise<UserRecord | undefined> {
+      const [r] = await db
+        .select()
+        .from(users)
+        .where(sql`lower(${users.username}) = ${username.toLowerCase()}`);
+      return (
+        r && {
+          id: r.id,
+          username: r.username,
+          role: 'member',
+          passwordHash: r.passwordHash,
+          disabled: r.disabled,
+          createdAt: r.createdAt.toISOString(),
+          updatedAt: r.updatedAt.toISOString(),
+        }
+      );
+    },
+
+    async createUser({ username, passwordHash }): Promise<UserAccount> {
+      const at = now();
+      try {
+        const [r] = await db
+          .insert(users)
+          .values({
+            id: newId(),
+            username,
+            passwordHash,
+            disabled: false,
+            createdAt: at,
+            updatedAt: at,
+          })
+          .returning();
+        return {
+          id: r!.id,
+          username: r!.username,
+          role: 'member',
+          disabled: r!.disabled,
+          createdAt: r!.createdAt.toISOString(),
+          updatedAt: r!.updatedAt.toISOString(),
+        };
+      } catch (err) {
+        if (isUniqueViolation(err))
+          throw new ConflictError('A user with this username already exists.');
+        throw err;
+      }
+    },
+
+    async updateUser(userId, patch): Promise<UserAccount> {
+      return db.transaction(async (tx) => {
+        const [r] = await tx
+          .update(users)
+          .set({
+            ...(patch.disabled !== undefined && { disabled: patch.disabled }),
+            ...(patch.passwordHash !== undefined && { passwordHash: patch.passwordHash }),
+            updatedAt: now(),
+          })
+          .where(eq(users.id, userId))
+          .returning();
+        if (!r) throw new NotFoundError('User');
+        if (patch.disabled === true || patch.passwordHash !== undefined) {
+          await tx.delete(sessions).where(eq(sessions.userId, userId));
+        }
+        return {
+          id: r.id,
+          username: r.username,
+          role: 'member',
+          disabled: r.disabled,
+          createdAt: r.createdAt.toISOString(),
+          updatedAt: r.updatedAt.toISOString(),
+        };
+      });
+    },
+
+    async listProjectMembers(projectId): Promise<ProjectMember[]> {
+      const rows = await db
+        .select({
+          projectId: projectMembers.projectId,
+          userId: projectMembers.userId,
+          username: users.username,
+          role: projectMembers.role,
+          addedAt: projectMembers.addedAt,
+        })
+        .from(projectMembers)
+        .innerJoin(users, eq(projectMembers.userId, users.id))
+        .where(eq(projectMembers.projectId, projectId))
+        .orderBy(asc(users.username));
+      return rows.map((r) => ({
+        projectId: r.projectId,
+        userId: r.userId,
+        username: r.username,
+        role: r.role as ProjectRole,
+        addedAt: r.addedAt.toISOString(),
+      }));
+    },
+
+    async getProjectMemberRole(projectId, userId): Promise<ProjectRole | undefined> {
+      const [r] = await db
+        .select({ role: projectMembers.role })
+        .from(projectMembers)
+        .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+      return r?.role as ProjectRole | undefined;
+    },
+
+    async setProjectMember(projectId, userId, role: ProjectRole): Promise<ProjectMember> {
+      const at = now();
+      return db.transaction(async (tx) => {
+        const [p] = await tx
+          .select({ id: projects.id })
+          .from(projects)
+          .where(eq(projects.id, projectId));
+        if (!p) throw new NotFoundError('Project');
+        const [u] = await tx
+          .select({ id: users.id, username: users.username })
+          .from(users)
+          .where(eq(users.id, userId));
+        if (!u) throw new NotFoundError('User');
+        const [row] = await tx
+          .insert(projectMembers)
+          .values({ projectId, userId, role, addedAt: at })
+          .onConflictDoUpdate({
+            target: [projectMembers.projectId, projectMembers.userId],
+            set: { role },
+          })
+          .returning();
+        return {
+          projectId: row!.projectId,
+          userId: row!.userId,
+          username: u.username,
+          role: row!.role as ProjectRole,
+          addedAt: row!.addedAt.toISOString(),
+        };
+      });
+    },
+
+    async removeProjectMember(projectId, userId): Promise<boolean> {
+      const res = await db
+        .delete(projectMembers)
+        .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+      return (res.rowCount ?? 0) > 0;
     },
 
     async close() {
@@ -586,6 +778,24 @@ export async function importSnapshot(
     }
     for (const e of data.audit) {
       await tx.insert(auditEvents).values({ ...e, at: new Date(e.at) });
+    }
+    for (const u of data.users) {
+      await tx.insert(users).values({
+        id: u.id,
+        username: u.username,
+        passwordHash: u.passwordHash,
+        disabled: u.disabled,
+        createdAt: new Date(u.createdAt),
+        updatedAt: new Date(u.updatedAt),
+      });
+    }
+    for (const pm of data.projectMembers) {
+      await tx.insert(projectMembers).values({
+        projectId: pm.projectId,
+        userId: pm.userId,
+        role: pm.role,
+        addedAt: new Date(pm.addedAt),
+      });
     }
     if (data.owner) {
       await tx

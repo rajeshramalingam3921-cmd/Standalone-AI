@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AuditEvent, SystemStatus } from '@thiran/shared';
 import { z } from 'zod';
 import type { AiProvider } from '../ai/types.js';
+import { forbidden, requireProjectRole } from '../auth/rbac.js';
 import { latestBackup } from '../backup.js';
 import type { AppConfig } from '../config.js';
 import type { Store } from '../store/types.js';
@@ -29,6 +30,12 @@ export function registerSystemRoutes(
     if (!q.success)
       return reply.status(400).send({ error: 'validation_error', message: 'Invalid query.' });
     const { projectId, limit, before } = q.data;
+    if (req.auth?.role === 'member') {
+      if (!projectId) {
+        return forbidden(reply, 'Members may only view audit events for a shared project.');
+      }
+      if (!(await requireProjectRole(store, req, reply, projectId, 'viewer'))) return;
+    }
     return (await store.listAudit({
       limit,
       ...(projectId && { projectId }),

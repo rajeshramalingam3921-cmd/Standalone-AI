@@ -29,6 +29,12 @@ import {
   type TaskGitAction,
   type ProjectTemplate,
   type TemplateScaffoldInput,
+  type CurrentUser,
+  type ProjectMember,
+  type ProjectMemberSetInput,
+  type UserAccount,
+  type UserCreateInput,
+  type UserUpdateInput,
 } from '@thiran/shared';
 
 export type Result<T> =
@@ -54,6 +60,7 @@ const ERROR_TA: Record<string, string> = {
   invalid_action: 'இந்த நிலையில் இந்தச் செயல் அனுமதிக்கப்படவில்லை',
   internal_error: 'Server-இல் பிழை ஏற்பட்டது',
   unauthenticated: 'மீண்டும் உள்நுழையவும்',
+  forbidden: 'இந்தச் செயலைச் செய்ய உங்களுக்கு அனுமதி இல்லை',
   invalid_credentials: 'கடவுச்சொல் தவறு',
   rate_limited: 'பல முயற்சிகள் நடந்துள்ளன. சிறிது நேரம் கழித்து முயற்சிக்கவும்',
   setup_required: 'Owner கடவுச்சொல் இன்னும் அமைக்கப்படவில்லை',
@@ -116,7 +123,7 @@ function errorResult(
 
 export async function request<T>(
   path: string,
-  init: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown } = {},
+  init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
   fetchImpl: typeof fetch = fetch,
   timeoutMs = 10_000,
 ): Promise<Result<T>> {
@@ -210,9 +217,30 @@ export async function streamChat(
 
 export const api = {
   session: () => request<SessionStatus>('/api/auth/session'),
-  login: (password: string) =>
-    request<SessionStatus>('/api/auth/login', { method: 'POST', body: { password } }),
+  me: () => request<CurrentUser>('/api/auth/me'),
+  login: (password: string, username?: string) =>
+    request<SessionStatus>('/api/auth/login', {
+      method: 'POST',
+      body: username?.trim() ? { username: username.trim(), password } : { password },
+    }),
   logout: () => request<SessionStatus>('/api/auth/logout', { method: 'POST', body: {} }),
+  listUsers: () => request<UserAccount[]>('/api/users'),
+  createUser: (input: UserCreateInput) =>
+    request<UserAccount>('/api/users', { method: 'POST', body: input }),
+  updateUser: (userId: string, patch: UserUpdateInput) =>
+    request<UserAccount>(`/api/users/${enc(userId)}`, { method: 'PATCH', body: patch }),
+  listProjectMembers: (projectId: string) =>
+    request<ProjectMember[]>(`/api/projects/${enc(projectId)}/members`),
+  setProjectMember: (projectId: string, input: ProjectMemberSetInput) =>
+    request<ProjectMember>(`/api/projects/${enc(projectId)}/members`, {
+      method: 'POST',
+      body: input,
+    }),
+  removeProjectMember: (projectId: string, userId: string) =>
+    request<{ removed: boolean }>(`/api/projects/${enc(projectId)}/members/${enc(userId)}`, {
+      method: 'DELETE',
+      body: {},
+    }),
   aiStatus: () => request<AiStatus>('/api/ai/status'),
   systemStatus: () => request<SystemStatus>('/api/system/status'),
   audit: (q: { projectId?: string; before?: string; limit?: number }) => {
