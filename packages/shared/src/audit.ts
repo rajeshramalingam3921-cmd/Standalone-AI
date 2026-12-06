@@ -95,12 +95,14 @@ export const AUDIT_ACTOR_LABEL_TA: Readonly<Record<AuditActor, string>> = {
   system: 'System',
 };
 
+import type { AiProviderId } from './chat.js';
+
 /** GET /api/system/status */
 export interface SystemStatus {
   version: string;
   store: 'json' | 'postgres';
   aiConfigured: boolean;
-  aiProvider: 'anthropic' | 'mock';
+  aiProvider: AiProviderId;
   workspaceRoots: number;
   lastBackupAt: string | null;
   /** Rough age warning so the owner notices stale backups. */

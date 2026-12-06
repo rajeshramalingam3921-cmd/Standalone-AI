@@ -30,21 +30,37 @@ const EnvSchema = z
     LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(5),
     /** General API request limit per client per minute. */
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(10_000).default(300),
-    /** "anthropic" (real Claude API) or "mock" (offline stand-in for development/tests). */
-    AI_PROVIDER: z.enum(['anthropic', 'mock']).default('anthropic'),
+    /** "anthropic" (Claude), "openai" (OpenAI/OpenRouter/Groq/Ollama), "gemini" (Google), or "mock". */
+    AI_PROVIDER: z.enum(['anthropic', 'openai', 'gemini', 'mock']).default('anthropic'),
     /** Server-side only. Never sent to the browser, never logged. */
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
-    /** Comma-separated allow-list of selectable models. */
+    /** Server-side only. Used when AI_PROVIDER=openai (OpenAI, OpenRouter, Groq, DeepSeek, Ollama). */
+    OPENAI_API_KEY: z.string().min(1).optional(),
+    /** Base URL for OpenAI-compatible APIs (override for OpenRouter, Groq, DeepSeek, Ollama). */
+    OPENAI_BASE_URL: z
+      .string()
+      .regex(/^https?:\/\//, 'Must be an http:// or https:// URL')
+      .default('https://api.openai.com/v1'),
+    /** Server-side only. Used when AI_PROVIDER=gemini (Google AI Studio / Gemini API). */
+    GEMINI_API_KEY: z.string().min(1).optional(),
+    /** Base URL for Gemini API. */
+    GEMINI_BASE_URL: z
+      .string()
+      .regex(/^https?:\/\//, 'Must be an http:// or https:// URL')
+      .default('https://generativelanguage.googleapis.com/v1beta'),
+    /** Comma-separated allow-list of selectable models (defaults depend on AI_PROVIDER). */
     AI_MODELS: z
       .string()
-      .default('claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5')
+      .optional()
       .transform((v) =>
-        v
-          .split(',')
-          .map((m) => m.trim())
-          .filter(Boolean),
+        v === undefined
+          ? undefined
+          : v
+              .split(',')
+              .map((m) => m.trim())
+              .filter(Boolean),
       ),
-    AI_DEFAULT_MODEL: z.string().min(1).default('claude-opus-5-5'),
+    AI_DEFAULT_MODEL: z.string().min(1).optional(),
     AI_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('high'),
     AI_MAX_TOKENS: z.coerce.number().int().min(256).max(128_000).default(32_000),
     AI_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(3_600_000).default(600_000),
@@ -105,12 +121,31 @@ const EnvSchema = z
           .filter(Boolean),
       ),
   })
-  .transform(({ COOKIE_SECURE, ...env }) => ({
-    ...env,
-    COOKIE_SECURE:
-      COOKIE_SECURE === 'auto' ? env.NODE_ENV === 'production' : COOKIE_SECURE === 'true',
-  }))
+  .transform(({ COOKIE_SECURE, AI_MODELS, AI_DEFAULT_MODEL, ...env }) => {
+    const defaultModels: Record<typeof env.AI_PROVIDER, string[]> = {
+      anthropic: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+      mock: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+      openai: ['gpt-4o', 'gpt-4o-mini', 'o3-mini'],
+      gemini: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+    };
+    const models = AI_MODELS ?? defaultModels[env.AI_PROVIDER];
+    const defaultModel = AI_DEFAULT_MODEL ?? models[0] ?? defaultModels[env.AI_PROVIDER][0]!;
+    return {
+      ...env,
+      AI_MODELS: models,
+      AI_DEFAULT_MODEL: defaultModel,
+      COOKIE_SECURE:
+        COOKIE_SECURE === 'auto' ? env.NODE_ENV === 'production' : COOKIE_SECURE === 'true',
+    };
+  })
   .superRefine((env, ctx) => {
+    if (env.AI_MODELS.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_MODELS'],
+        message: 'Must contain at least one model.',
+      });
+    }
     if (!env.AI_MODELS.includes(env.AI_DEFAULT_MODEL)) {
       ctx.addIssue({
         code: 'custom',

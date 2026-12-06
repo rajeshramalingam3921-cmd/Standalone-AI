@@ -26,6 +26,7 @@ export const LOG_REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'req.headers["x-api-key"]',
+  'req.headers["x-goog-api-key"]',
   'res.headers["set-cookie"]',
   '*.apiKey',
   '*.password',
@@ -33,6 +34,8 @@ export const LOG_REDACT_PATHS = [
   '*.secret',
   'req.body.password',
   '*.ANTHROPIC_API_KEY',
+  '*.OPENAI_API_KEY',
+  '*.GEMINI_API_KEY',
 ];
 
 /** Built web UI location (same relative path from src/ and dist/). */

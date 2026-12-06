@@ -1,4 +1,4 @@
-import type { AiErrorCode, ChatUsage } from '@thiran/shared';
+import type { AiErrorCode, AiProviderId, ChatUsage } from '@thiran/shared';
 
 export interface ProviderMessage {
   role: 'user' | 'assistant';
@@ -59,7 +59,7 @@ export interface AgentRunResult {
  * and mapping its errors to AiProviderError codes — routes never see SDK types.
  */
 export interface AiProvider {
-  readonly id: 'anthropic' | 'mock';
+  readonly id: AiProviderId;
   readonly configured: boolean;
   streamChat(req: ProviderChatRequest): Promise<ProviderChatResult>;
   /** Run a tool-using loop. Tools execute locally through `execute`. */

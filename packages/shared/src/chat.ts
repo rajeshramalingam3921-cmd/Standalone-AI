@@ -82,9 +82,12 @@ export interface AiModelInfo {
   label: string;
 }
 
+export const AI_PROVIDERS = ['anthropic', 'openai', 'gemini', 'mock'] as const;
+export type AiProviderId = (typeof AI_PROVIDERS)[number];
+
 /** GET /api/ai/status */
 export interface AiStatus {
-  provider: 'anthropic' | 'mock';
+  provider: AiProviderId;
   configured: boolean;
   models: AiModelInfo[];
   defaultModel: string;
