@@ -3,6 +3,7 @@ import { api } from '../api';
 import { ErrorBox } from './FieldError';
 
 export function Login({ onSignedIn }: { onSignedIn: () => void }) {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
@@ -12,7 +13,7 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
     if (submitting || !password) return;
     setSubmitting(true);
     setError(undefined);
-    const r = await api.login(password);
+    const r = await api.login(password, username);
     setSubmitting(false);
     if (!r.ok) {
       setError(r.message);
@@ -26,18 +27,21 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <form className="card form" onSubmit={onSubmit} aria-label="உள்நுழைவு">
       <h2>உள்நுழைவு</h2>
-      {/* Lets iOS Keychain / password managers remember the owner password. */}
-      <input
-        className="visually-hidden"
-        type="text"
-        name="username"
-        autoComplete="username"
-        value="thiran-owner"
-        readOnly
-        tabIndex={-1}
-        aria-hidden="true"
-      />
       <ErrorBox message={error} />
+      <label>
+        பயனர் பெயர் (விருப்பம் — owner என்றால் காலியாக விடவும்)
+        <input
+          type="text"
+          name="username"
+          autoComplete="username"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="owner"
+        />
+      </label>
       <label>
         கடவுச்சொல்
         <input

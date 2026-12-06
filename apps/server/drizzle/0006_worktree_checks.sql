@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "worktree_checks" boolean DEFAULT false NOT NULL;

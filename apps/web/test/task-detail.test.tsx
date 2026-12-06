@@ -31,6 +31,7 @@ const agent = (over: Partial<TaskAgentState> = {}): TaskAgentState => ({
   usage: { inputTokens: 0, outputTokens: 0 },
   git: null,
   review: null,
+  preChecks: null,
   ...over,
 });
 const task = (over: Partial<Task> = {}): Task => ({

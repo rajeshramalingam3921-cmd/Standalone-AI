@@ -33,6 +33,7 @@ export const projects = pgTable(
     workspacePath: text('workspace_path').notNull().default(''),
     commands: jsonb('commands').$type<ProjectCommands>().notNull().default({}),
     gitBranches: boolean('git_branches').notNull().default(false),
+    worktreeChecks: boolean('worktree_checks').notNull().default(false),
     createdAt: ts('created_at'),
     updatedAt: ts('updated_at'),
   },
@@ -74,10 +75,44 @@ export const owner = pgTable(
   (t) => [check('owner_single_row', sql`${t.id} = 1`)],
 );
 
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey(),
+    username: text('username').notNull(),
+    passwordHash: text('password_hash').notNull(),
+    disabled: boolean('disabled').notNull().default(false),
+    createdAt: ts('created_at'),
+    updatedAt: ts('updated_at'),
+  },
+  (t) => [uniqueIndex('users_username_lower_key').on(sql`lower(${t.username})`)],
+);
+
+export const projectMembers = pgTable(
+  'project_members',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+    addedAt: ts('added_at'),
+  },
+  (t) => [
+    uniqueIndex('project_members_project_user_key').on(t.projectId, t.userId),
+    index('project_members_user_idx').on(t.userId),
+    check('project_members_role_check', sql`${t.role} IN ('viewer', 'editor', 'admin')`),
+  ],
+);
+
 export const sessions = pgTable(
   'sessions',
   {
     tokenHash: text('token_hash').primaryKey(),
+    /** null = installation owner; UUID = member account in `users`. */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
     createdAt: ts('created_at'),
     expiresAt: ts('expires_at'),
   },

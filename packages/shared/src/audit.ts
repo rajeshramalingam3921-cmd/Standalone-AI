@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS = [
   'agent.plan_ready',
   'agent.change_proposed',
   'agent.reviewed',
+  'agent.prechecks',
   'agent.finished',
   'change.created',
   'change.applied',
@@ -29,6 +30,11 @@ export const AUDIT_ACTIONS = [
   'git.failed',
   'data.imported',
   'backup.created',
+  'template.scaffolded',
+  'user.created',
+  'user.updated',
+  'project.member_set',
+  'project.member_removed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -60,6 +66,7 @@ export const AUDIT_ACTION_LABEL_TA: Readonly<Record<AuditAction, string>> = {
   'agent.plan_ready': 'AI திட்டம் தயார்',
   'agent.change_proposed': 'AI மாற்றங்களைப் பரிந்துரைத்தது',
   'agent.reviewed': 'இரண்டாவது AI மாற்றங்களை review செய்தது',
+  'agent.prechecks': 'தனி worktree-இல் முன்-சோதனைகள் ஓடின',
   'agent.finished': 'AI ஓட்டம் முடிந்தது',
   'change.created': 'மாற்றம் பரிந்துரைக்கப்பட்டது',
   'change.applied': 'மாற்றம் files-இல் எழுதப்பட்டது',
@@ -75,6 +82,11 @@ export const AUDIT_ACTION_LABEL_TA: Readonly<Record<AuditAction, string>> = {
   'git.failed': 'Git செயல் தோல்வி',
   'data.imported': 'தரவு import செய்யப்பட்டது',
   'backup.created': 'Backup எடுக்கப்பட்டது',
+  'template.scaffolded': 'Template மூலம் project உருவாக்கப்பட்டது',
+  'user.created': 'பயனர் கணக்கு உருவாக்கப்பட்டது',
+  'user.updated': 'பயனர் கணக்கு மாற்றப்பட்டது',
+  'project.member_set': 'Project பகிர்வு/பங்கு அமைக்கப்பட்டது',
+  'project.member_removed': 'Project பகிர்வு நீக்கப்பட்டது',
 };
 
 export const AUDIT_ACTOR_LABEL_TA: Readonly<Record<AuditActor, string>> = {

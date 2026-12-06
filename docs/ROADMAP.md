@@ -14,7 +14,9 @@ Each phase must pass `pnpm check` and its acceptance criteria before the next st
 | 8     | End-to-end workflow test, setup/usage/deploy docs                   | Plan→approve→execute→verify→report on a sample project, verified end to end                             | ✅ Done (mock) |
 | 9     | Git branch per task (opt-in), merge after verification              | Commit per applied change; refuses over uncommitted work; merge only for completed tasks                | ✅ Done        |
 | 10    | Second AI review of proposed diffs (advisory)                       | Review shown with every diff; cannot write; failure never blocks; can be turned off                     | ✅ Done (mock) |
-| Later | Templates (business site, dashboard, POS, ERP, accounting, …)       | Each template builds and passes its own tests; no unverified compliance claims                          |                |
+| 11    | Starter templates (business site, dashboard, POS, ERP, accounting)  | Each template builds and passes its own tests; no unverified compliance claims                          | ✅ Done        |
+| 12    | Opt-in agent pre-approval checks in isolated git worktree           | Checks run in ephemeral worktree before approval; owner folder untouched; always cleaned up             | ✅ Done        |
+| 13    | Multi-user accounts, roles (`viewer`/`editor`/`admin`) & sharing    | Unshared projects isolated (404); role checks enforced centrally; disable/reset revokes sessions        | ✅ Done        |
 
 ## Phase 1 findings (2026-11-24)
 
@@ -144,9 +146,44 @@ Each phase must pass `pnpm check` and its acceptance criteria before the next st
 - **Not verified: a real Claude review** (no API key here) — whether its findings are useful is
   unknown until `pnpm e2e:live` runs.
 
-## Possible next steps (not planned yet)
+## Phase 11: Starter templates (2026-12-05)
 
-- Agent-run checks inside the loop (with owner opt-in). Needs a place to run checks without
-  writing to the owner's folder before approval (e.g. a git worktree with dependencies).
-- Multi-user accounts and roles; per-project sharing.
-- Native mobile wrapper (only if the web app proves insufficient on iPhone).
+- Five zero-dependency Node 22+ ESM starter templates under `templates/`: `business-site`,
+  `dashboard`, `pos`, `erp`, and `accounting` (ADR 0009).
+- Sandboxed scaffolder (`GET /api/templates`, `POST /api/templates/scaffold`) enforces
+  `WORKSPACE_ROOTS`, refuses symlinks and non-empty folders, writes atomically, pre-configures
+  allow-listed `build`/`test` commands, and logs `template.scaffolded`.
+- Regulated-domain templates (`pos`, `erp`, `accounting`) include explicit disclaimers stating
+  they make no certified tax, statutory, or compliance claims.
+- Verified: `templates.test.ts` scaffolds all 5 templates and runs each template's real `build`
+  and `test` commands; security refusal tests; `templates-ui.test.tsx`.
+
+## Phase 12: Opt-in git worktree pre-approval checks (2026-12-05)
+
+- Opt-in per project (`worktreeChecks`, migration `0006_worktree_checks`, ADR 0010).
+- Runs owner-configured check commands on proposed diffs inside a temporary detached
+  `git worktree` (no hooks, no fsmonitor, no server secrets), leaving the owner's working folder
+  untouched before approval, and always removes/prunes the worktree in `finally`.
+- Results and failure output snippets appear on the task page and in `agent.prechecks` audit
+  events.
+- Verified: real-git tests in `worktree-checks.test.ts` (pass, fail, untouched working tree,
+  worktree cleanup, hook guard, non-git graceful skip).
+
+## Phase 13: Multi-user accounts, roles and per-project sharing (2026-12-05)
+
+- Additive migration `0007_multi_user` (`users`, `project_members`, nullable `sessions.user_id`,
+  ADR 0011). Single-owner password-only login stays backward-compatible.
+- Owner manages member accounts (`/api/users`, System page); owners and project admins share
+  individual projects with `viewer`, `editor`, or `admin` roles (`/api/projects/:id/members`,
+  Project Settings).
+- Centralized RBAC enforcement in `apps/server/src/auth/rbac.ts`: unshared projects return 404,
+  unauthorized mutations return 403, and disabling a user or resetting a password immediately
+  revokes their active sessions.
+- Verified: `multi-user.test.ts` covering isolation, all 3 project roles, owner-only boundaries,
+  session revocation, and audit logging.
+
+## Remaining external / environment-dependent items
+
+- **Live Claude verification (`pnpm e2e:live --yes`)**: requires an `ANTHROPIC_API_KEY`.
+- **Windows host & physical iPhone/Tailscale verification**: requires target hardware.
+- **Native mobile wrapper**: only if the iPhone web app shell proves insufficient.

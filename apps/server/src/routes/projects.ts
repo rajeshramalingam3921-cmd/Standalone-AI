@@ -41,8 +41,11 @@ export function registerProjectRoutes(
   store: Store,
   agent: AgentEngine,
 ): void {
-  app.get('/api/projects', async (): Promise<ProjectSummary[]> => {
-    const projects = await store.listProjects();
+  app.get('/api/projects', async (req): Promise<ProjectSummary[]> => {
+    const projects =
+      req.auth?.role === 'member' && req.auth.id
+        ? await store.listProjectsForUser(req.auth.id)
+        : await store.listProjects();
     return Promise.all(
       projects.map(async (p) => {
         const taskCounts = { waiting: 0, running: 0, failed: 0, done: 0 };
@@ -99,6 +102,7 @@ export function registerProjectRoutes(
         fields: Object.keys(patch),
         ...(patch.workspacePath !== undefined && { workspacePath: patch.workspacePath }),
         ...(patch.gitBranches !== undefined && { gitBranches: patch.gitBranches }),
+        ...(patch.worktreeChecks !== undefined && { worktreeChecks: patch.worktreeChecks }),
         ...(patch.commands !== undefined && {
           commands: Object.entries(patch.commands).map(([k, v]) => `${k}: ${(v ?? []).join(' ')}`),
         }),

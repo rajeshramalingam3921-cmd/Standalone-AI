@@ -1,3 +1,5 @@
+import { useState, type FormEvent } from 'react';
+import type { UserAccount } from '@thiran/shared';
 import { api } from '../api';
 import { href } from '../router';
 import { useResource } from '../useResource';
@@ -55,10 +57,105 @@ export function SystemPage() {
           </p>
         </section>
       )}
+      <UsersCard />
       <a className="card card-link" href={href({ name: 'audit' })}>
         <strong>செயல்பாட்டுப் பதிவு →</strong>
         <span className="muted">யார், எப்போது, என்ன செய்தார்கள்</span>
       </a>
     </>
+  );
+}
+
+function UsersCard() {
+  const [res, reload] = useResource('users', () => api.listUsers());
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  if (res.state !== 'ready' || !Array.isArray(res.data)) return null;
+  const users = res.data;
+
+  async function onCreate(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    const r = await api.createUser({ username, password });
+    setBusy(false);
+    if (!r.ok) return setError(r.message);
+    setUsername('');
+    setPassword('');
+    await reload();
+  }
+
+  async function toggleDisabled(u: UserAccount) {
+    setBusy(true);
+    setError(undefined);
+    const r = await api.updateUser(u.id, { disabled: !u.disabled });
+    setBusy(false);
+    if (!r.ok) return setError(r.message);
+    await reload();
+  }
+
+  return (
+    <section className="card form" aria-label="பயனர் கணக்குகள்">
+      <h3>பயனர் கணக்குகள் (Multi-user)</h3>
+      <p className="muted">
+        புதிய பயனர்களுக்கு இயல்பாக எந்த project அணுகலும் இருக்காது. ஒவ்வொரு project-இன் Settings-இல் பகிரவும்.
+      </p>
+      <ErrorBox message={error} />
+      {users.length > 0 && (
+        <ul className="list">
+          {users.map((u) => (
+            <li key={u.id} className="row-between">
+              <span>
+                <strong>{u.username}</strong>{' '}
+                {u.disabled && <span className="badge tone-failed">முடக்கப்பட்டது</span>}
+              </span>
+              <button
+                type="button"
+                className="button button-small button-ghost"
+                disabled={busy}
+                onClick={() => void toggleDisabled(u)}
+              >
+                {u.disabled ? 'இயக்கு' : 'முடக்கு'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="form" onSubmit={onCreate}>
+        <label>
+          புதிய பயனர் பெயர்
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="alice"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+          />
+        </label>
+        <label>
+          கடவுச்சொல் (குறைந்தது 12 எழுத்துகள்)
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={12}
+            required
+          />
+        </label>
+        <button
+          type="submit"
+          className="button button-small"
+          disabled={busy || !username || !password}
+        >
+          பயனர் உருவாக்கு
+        </button>
+      </form>
+    </section>
   );
 }

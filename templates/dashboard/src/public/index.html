@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{PROJECT_NAME_HTML}}</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        color: #111827;
+      }
+      .kpi {
+        border: 1px solid #d1d5db;
+        border-radius: 10px;
+        padding: 1rem;
+        margin: 0.75rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>{{PROJECT_NAME_HTML}}</h1>
+    <div id="metrics"></div>
+    <script type="module">
+      const res = await fetch('/api/metrics');
+      const { metrics } = await res.json();
+      const root = document.getElementById('metrics');
+      for (const m of metrics) {
+        const el = document.createElement('section');
+        el.className = 'kpi';
+        const h2 = document.createElement('h2');
+        h2.textContent = m.name;
+        const p = document.createElement('p');
+        p.textContent = `Total: ${m.summary.total} · Avg: ${m.summary.average} · Delta: ${m.summary.deltaPercent ?? 0}%`;
+        el.append(h2, p);
+        root.append(el);
+      }
+    </script>
+  </body>
+</html>

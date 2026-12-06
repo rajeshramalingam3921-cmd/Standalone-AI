@@ -29,7 +29,7 @@ afterAll(async () => {
 
 async function resetPg() {
   await pool!.query(
-    'TRUNCATE audit_events, command_runs, change_sets, chat_messages, conversations, tasks, projects, sessions, owner',
+    'TRUNCATE project_members, audit_events, command_runs, change_sets, chat_messages, conversations, tasks, projects, sessions, users, owner',
   );
 }
 
@@ -297,6 +297,7 @@ describe.each(impls)('Store contract: %s', (_name, make) => {
       usage: { inputTokens: 10, outputTokens: 5 },
       git: null,
       review: null,
+      preChecks: null,
     };
     const saved = await s.setTaskAgent(p.id, t1.id, state);
     expect(saved.agent).toEqual(state);
@@ -399,6 +400,8 @@ describe.runIf(PG_URL)('JSON → PostgreSQL import', () => {
       changeSets: [],
       runs: [],
       audit: [],
+      users: [],
+      projectMembers: [],
     };
     expect(await importSnapshot(pool!, snapshot)).toEqual({ projects: 1, tasks: 1 });
 
@@ -422,6 +425,8 @@ describe.runIf(PG_URL)('JSON → PostgreSQL import', () => {
         changeSets: [],
         runs: [],
         audit: [],
+        users: [],
+        projectMembers: [],
       }),
     ).rejects.toBeInstanceOf(ConflictError);
   });

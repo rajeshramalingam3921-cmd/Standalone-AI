@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import {
   AI_ERROR_CODES,
   AUDIT_ACTIONS,
+  PROJECT_ROLES,
   type AuditEvent,
   ProjectSchema,
   TaskSchema,
@@ -13,16 +14,44 @@ import {
   type CommandRun,
   type Conversation,
   type Project,
+  type ProjectMember,
+  type ProjectRole,
   type Task,
+  type UserAccount,
 } from '@thiran/shared';
 import { z } from 'zod';
 import { ConflictError, NotFoundError, StoreCorruptError } from './errors.js';
-import type { NewProject, NewTask, ProjectPatch, SessionRecord, Store } from './types.js';
+import type {
+  NewProject,
+  NewTask,
+  ProjectPatch,
+  SessionRecord,
+  Store,
+  UserRecord,
+} from './types.js';
 
 const SessionSchema = z.object({
   tokenHash: z.string().regex(/^[0-9a-f]{64}$/),
+  userId: z.uuid().nullable().default(null),
   createdAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
+});
+
+const UserRecordSchema = z.object({
+  id: z.uuid(),
+  username: z.string().min(1),
+  role: z.literal('member').default('member'),
+  passwordHash: z.string().min(1),
+  disabled: z.boolean().default(false),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+const ProjectMemberRecordSchema = z.object({
+  projectId: z.uuid(),
+  userId: z.uuid(),
+  role: z.enum(PROJECT_ROLES),
+  addedAt: z.iso.datetime(),
 });
 
 const ConversationSchema = z.object({
@@ -111,6 +140,9 @@ export const DataSchema = z.object({
   runs: z.array(CommandRunSchema).default([]),
   // Added in Phase 7.
   audit: z.array(AuditEventSchema).default([]),
+  // Added in Phase 13.
+  users: z.array(UserRecordSchema).default([]),
+  projectMembers: z.array(ProjectMemberRecordSchema).default([]),
 });
 export type Data = z.output<typeof DataSchema>;
 
@@ -132,6 +164,8 @@ const empty = (): Data => ({
   changeSets: [],
   runs: [],
   audit: [],
+  users: [],
+  projectMembers: [],
 });
 
 /** Read and validate a data file. Missing file → empty data. Invalid → StoreCorruptError. */
@@ -194,6 +228,13 @@ export async function createJsonFileStore(opts: JsonFileStoreOptions): Promise<S
       return structuredClone(data.projects).sort(byNewest);
     },
 
+    async listProjectsForUser(userId) {
+      const ids = new Set(
+        data.projectMembers.filter((m) => m.userId === userId).map((m) => m.projectId),
+      );
+      return structuredClone(data.projects.filter((p) => ids.has(p.id))).sort(byNewest);
+    },
+
     async getProject(projectId) {
       const p = data.projects.find((x) => x.id === projectId);
       return p && structuredClone(p);
@@ -208,6 +249,7 @@ export async function createJsonFileStore(opts: JsonFileStoreOptions): Promise<S
         const ts = now().toISOString();
         const project: Project = {
           gitBranches: false,
+          worktreeChecks: false,
           ...input,
           id: newId(),
           createdAt: ts,
@@ -447,13 +489,13 @@ export async function createJsonFileStore(opts: JsonFileStoreOptions): Promise<S
 
     createSession(session: SessionRecord) {
       return mutate((d) => {
-        d.sessions.push({ ...session });
+        d.sessions.push({ ...session, userId: session.userId ?? null });
       });
     },
 
     async getSession(tokenHash) {
       const s = data.sessions.find((x) => x.tokenHash === tokenHash);
-      return s && { ...s };
+      return s && { ...s, userId: s.userId ?? null };
     },
 
     deleteSession(tokenHash) {
@@ -469,6 +511,130 @@ export async function createJsonFileStore(opts: JsonFileStoreOptions): Promise<S
         const before = d.sessions.length;
         d.sessions = d.sessions.filter((x) => x.expiresAt > nowIso);
         return before - d.sessions.length;
+      });
+    },
+
+    async listUsers() {
+      return data.users
+        .map((u): UserAccount => ({
+          id: u.id,
+          username: u.username,
+          role: u.role,
+          disabled: u.disabled,
+          createdAt: u.createdAt,
+          updatedAt: u.updatedAt,
+        }))
+        .sort((a, b) => a.username.localeCompare(b.username));
+    },
+
+    async getUserById(userId) {
+      const u = data.users.find((x) => x.id === userId);
+      return u && structuredClone(u);
+    },
+
+    async getUserByUsername(username) {
+      const key = username.toLowerCase();
+      const u = data.users.find((x) => x.username.toLowerCase() === key);
+      return u && structuredClone(u);
+    },
+
+    createUser({ username, passwordHash }) {
+      return mutate((d) => {
+        const key = username.toLowerCase();
+        if (d.users.some((u) => u.username.toLowerCase() === key)) {
+          throw new ConflictError('A user with this username already exists.');
+        }
+        const ts = now().toISOString();
+        const rec: UserRecord = {
+          id: newId(),
+          username,
+          role: 'member',
+          passwordHash,
+          disabled: false,
+          createdAt: ts,
+          updatedAt: ts,
+        };
+        d.users.push(rec);
+        return {
+          id: rec.id,
+          username: rec.username,
+          role: rec.role,
+          disabled: rec.disabled,
+          createdAt: rec.createdAt,
+          updatedAt: rec.updatedAt,
+        };
+      });
+    },
+
+    updateUser(userId, patch) {
+      return mutate((d) => {
+        const u = d.users.find((x) => x.id === userId);
+        if (!u) throw new NotFoundError('User');
+        if (patch.disabled !== undefined) u.disabled = patch.disabled;
+        if (patch.passwordHash !== undefined) u.passwordHash = patch.passwordHash;
+        u.updatedAt = now().toISOString();
+        if (patch.disabled === true || patch.passwordHash !== undefined) {
+          d.sessions = d.sessions.filter((s) => s.userId !== userId);
+        }
+        return {
+          id: u.id,
+          username: u.username,
+          role: u.role,
+          disabled: u.disabled,
+          createdAt: u.createdAt,
+          updatedAt: u.updatedAt,
+        };
+      });
+    },
+
+    async listProjectMembers(projectId) {
+      const byUser = new Map(data.users.map((u) => [u.id, u.username]));
+      const out: ProjectMember[] = [];
+      for (const m of data.projectMembers) {
+        if (m.projectId !== projectId) continue;
+        const username = byUser.get(m.userId);
+        if (!username) continue;
+        out.push({
+          projectId: m.projectId,
+          userId: m.userId,
+          username,
+          role: m.role,
+          addedAt: m.addedAt,
+        });
+      }
+      return out.sort((a, b) => a.username.localeCompare(b.username));
+    },
+
+    async getProjectMemberRole(projectId, userId) {
+      return data.projectMembers.find((m) => m.projectId === projectId && m.userId === userId)
+        ?.role;
+    },
+
+    setProjectMember(projectId, userId, role: ProjectRole) {
+      return mutate((d) => {
+        if (!d.projects.some((p) => p.id === projectId)) throw new NotFoundError('Project');
+        const user = d.users.find((u) => u.id === userId);
+        if (!user) throw new NotFoundError('User');
+        const existing = d.projectMembers.find(
+          (m) => m.projectId === projectId && m.userId === userId,
+        );
+        const ts = now().toISOString();
+        if (existing) {
+          existing.role = role;
+          return { projectId, userId, username: user.username, role, addedAt: existing.addedAt };
+        }
+        d.projectMembers.push({ projectId, userId, role, addedAt: ts });
+        return { projectId, userId, username: user.username, role, addedAt: ts };
+      });
+    },
+
+    removeProjectMember(projectId, userId) {
+      return mutate((d) => {
+        const before = d.projectMembers.length;
+        d.projectMembers = d.projectMembers.filter(
+          (m) => !(m.projectId === projectId && m.userId === userId),
+        );
+        return d.projectMembers.length < before;
       });
     },
 
