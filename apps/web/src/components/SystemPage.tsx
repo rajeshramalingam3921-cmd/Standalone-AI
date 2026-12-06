@@ -29,7 +29,13 @@ export function SystemPage() {
           </dd>
           <dt>AI</dt>
           <dd>
-            {d.aiProvider === 'mock' ? 'Mock (சோதனை)' : 'Claude API'}{' '}
+            {d.aiProvider === 'mock'
+              ? 'Mock (சோதனை)'
+              : d.aiProvider === 'openai'
+                ? 'OpenAI-compatible API'
+                : d.aiProvider === 'gemini'
+                  ? 'Google Gemini API'
+                  : 'Claude API'}{' '}
             {ok(d.aiConfigured && d.aiProvider !== 'mock')}
           </dd>
           <dt>Workspace roots</dt>
