@@ -29,7 +29,7 @@ afterAll(async () => {
 
 async function resetPg() {
   await pool!.query(
-    'TRUNCATE audit_events, command_runs, change_sets, chat_messages, conversations, tasks, projects, sessions, owner',
+    'TRUNCATE project_members, audit_events, command_runs, change_sets, chat_messages, conversations, tasks, projects, sessions, users, owner',
   );
 }
 
